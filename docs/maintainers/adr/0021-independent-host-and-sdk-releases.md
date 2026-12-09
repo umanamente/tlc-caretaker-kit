@@ -4,7 +4,7 @@ Status `Accepted`. [Release procedure and local verification](../releases.md)
 
 **Context and alternatives.** Players update the host when its menus, controls or game integration change. Mod authors vendor the SDK and need to know when to update their private copy. A shared version would make a menu fix look like an SDK update. Separate GitHub Releases would give the two components independent schedules, but authors would need to find the SDK associated with a particular host. The last internal baseline was host `0.16.0` with SDK `0.14.1`. [Project manifest](../../../project.json) · [ADR 0020, release artifacts](0020-release-artifacts.md)
 
-**Decision.** Publish one GitHub Release per host version. Attach `CaretakerKit-<hostVersion>-player.zip` for players and `CaretakerKit-SDK-<clientVersion>.zip` for authors. Tag each host release as `vX.Y.Z`. When an SDK version first ships, also tag that release commit as `sdk-vA.B.C`. Start the public release series at `v1.0.0` and `sdk-v1.0.0` in `tlc-caretaker-kit`.
+**Decision.** Publish one GitHub Release per host version. Attach `CaretakerKit-<hostVersion>-player.zip` for players and `CaretakerKit-SDK-<clientVersion>.zip` for authors. Publish only the player ZIP on Nexus Mods. Send mod authors to the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest) for the SDK. Tag each host release as `vX.Y.Z`. When an SDK version first ships, also tag that release commit as `sdk-vA.B.C`. Start the public release series at `v1.0.0` and `sdk-v1.0.0` in `tlc-caretaker-kit`.
 
 ### Version rules
 

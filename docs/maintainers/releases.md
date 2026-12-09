@@ -1,6 +1,6 @@
 # Releasing Caretaker Kit
 
-The GitHub Release carries a player ZIP named for the host and a developer ZIP named for the SDK. Each release note identifies the bundled SDK and gives the SHA-256 of both downloads. The root changelog describes host releases. The SDK changelog travels inside the developer ZIP. [Release decision](adr/0021-independent-host-and-sdk-releases.md)
+Every GitHub Release carries both the player ZIP named for the host and the developer ZIP named for the SDK, including host-only updates. Nexus Mods carries only the player ZIP. Direct mod authors to **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). Each release note identifies the bundled SDK and gives the SHA-256 of both downloads. The root changelog describes host releases. The SDK changelog travels inside the developer ZIP. [Release decision](adr/0021-independent-host-and-sdk-releases.md)
 
 ## Commits and versions
 
@@ -25,3 +25,9 @@ On the default branch, choose **CI and release → Run workflow → bootstrap** 
 After bootstrap, a successful push check on the default branch calculates releases automatically. The workflow stamps the versions and changelogs, tests the stamped source and records both asset hashes in `release-checksums.txt` in the release commit. A draft becomes public once both downloads have been read back and verified. The SDK tag points to the host release commit that first shipped that SDK version.
 
 To resume after tags have been pushed, select **resume** on the default branch and supply the existing host tag, for example `v1.0.0`. The workflow checks out that tag, verifies its packages against the recorded hashes, supplies missing assets and verifies existing downloads. A checksum mismatch stops publication. For an offline rehearsal of a host-only release, `package --sdk-archive <original-sdk.zip>` reads a local copy and performs the same origin and digest checks.
+
+## Nexus Mods player file
+
+For the first release, take `CaretakerKit-<hostVersion>-player.zip` from the verified GitHub Release and add it to the Caretaker Kit page as its Main File. The developer SDK, demos and offline guides are available together in the SDK ZIP on GitHub.
+
+To enable subsequent Nexus uploads, set the repository variables `NEXUSMODS_MOD_ID` and `NEXUSMODS_FILE_ID` to the Nexus API IDs of this mod and its player Main File. Set `NEXUSMODS_API_KEY` as a secret in the `nexus` environment. The job runs after GitHub publication when the repository file ID is configured. It downloads the exact player asset from that tag, checks its SHA-256 and uploads it as the new main version. Resuming the same release skips an existing main version. A newer main version prevents a downgrade.

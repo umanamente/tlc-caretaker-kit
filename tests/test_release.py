@@ -13,6 +13,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import release
+import nexus_release
 
 
 class ReleaseTest(unittest.TestCase):
@@ -136,6 +137,10 @@ class ReleaseTest(unittest.TestCase):
             release.classify("feat(sdk)!: remove the old method")
 
     def test_publish_resumes_verified_assets_without_overwriting(self):
+        self.commit("fix(menu): restore a player setting")
+        host = self.prepare()["host"]
+        self.cli("package", "--record", "--sdk-archive", str(self.saved))
+        self.tag(host)
         # Keep the release and its assets in memory. Only Git reads hit the temporary repo.
         assets = {}
         info = None
@@ -180,7 +185,39 @@ class ReleaseTest(unittest.TestCase):
             release.publish()
             release.publish()
             self.assertEqual(writes, ["create", "upload", "upload", "edit"])
+            self.assertEqual(set(assets), {f"CaretakerKit-{host}-player.zip", self.original.name})
+            self.assertEqual(assets[self.original.name], self.saved.read_bytes())
             assets[self.original.name] = b"wrong bytes"
             with self.assertRaisesRegex(ValueError, "Published asset differs"):
                 release.publish()
             self.assertEqual(writes.count("upload"), 2)
+
+    def test_nexus_selects_only_the_verified_player_zip(self):
+        tag = "v" + self.host
+        name = f"CaretakerKit-{self.host}-player.zip"
+        dist = self.root / "dist"
+        expected_call = ("gh", "release", "download", tag, "--pattern", name, "--dir", str(dist), "--clobber")
+        def fetch(*args):
+            if args[0] == "git":
+                return self.git(*args[1:])
+            self.assertEqual(args, expected_call)
+
+        with patch.object(nexus_release, "DIST", dist), patch.object(nexus_release, "run", fetch):
+            self.assertEqual(nexus_release.download_player(tag), dist / name)
+            (dist / name).write_bytes(self.saved.read_bytes())
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                nexus_release.download_player(tag)
+
+
+class NexusMainFileTest(unittest.TestCase):
+    def test_new_version_retry_wrong_target_and_downgrade(self):
+        versions = [{"category": "main", "version": "1.0.0"}]
+        data = {"mods/10/files": {"mod_files": [{"id": 20}]}, "mod-files/20/versions": {"versions": versions}}
+        with patch.object(nexus_release, "nexus_data", side_effect=data.__getitem__):
+            self.assertFalse(nexus_release.needs_upload("1.0.0", "10", "20"))
+            self.assertTrue(nexus_release.needs_upload("1.0.1", "10", "20"))
+            with self.assertRaisesRegex(ValueError, "does not belong"):
+                nexus_release.needs_upload("1.0.1", "10", "21")
+            versions.append({"category": "main", "version": "1.10.0"})
+            with self.assertRaisesRegex(ValueError, "newer"):
+                nexus_release.needs_upload("1.2.0", "10", "20")

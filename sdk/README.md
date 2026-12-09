@@ -6,7 +6,7 @@ For an installable sample, start with the quick start. The snippets below build 
 
 ## What to ship
 
-Download the SDK ZIP attached to the Kit release. Copy the Lua client and any required INI helper from its `SDK/` directory into a private module inside your mod. Include the project's MIT license in your mod archive. The SDK changelog records fixes, additions and migration instructions for authors. [SDK changelog](CHANGELOG.md)
+Open the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest) and download the `CaretakerKit-SDK-*.zip` asset. Every Kit release includes the current SDK. Copy the Lua client and any required INI helper from its `SDK/` directory into a private module inside your mod. Include the project's MIT license in your mod archive. The SDK changelog records fixes, additions and migration instructions for authors. [SDK changelog](CHANGELOG.md)
 
 For a mod called BeaconLog, the installed layout looks like this.
 

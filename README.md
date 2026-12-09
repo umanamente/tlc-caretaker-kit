@@ -4,7 +4,7 @@ Caretaker Kit is an optional framework for The Last Caretaker Lua mods. Authors 
 
 **Players** — unpack `CaretakerKit-1.0.0-player.zip` into the game root. [Installation and controls](docs/players/installation.md)
 
-**Mod authors** — download `CaretakerKit-SDK-1.0.0.zip` from the Kit release for the Lua modules, licensed examples and offline guides. [Quick start](docs/developers/quick-start.md) · [API reference](docs/developers/api.md) · [Working examples](docs/developers/examples.md) · [Developer index](docs/developers/README.md)
+**Mod authors** — download `CaretakerKit-SDK-1.0.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest) for the Lua modules, licensed examples and offline guides. Every release includes the SDK. [Quick start](docs/developers/quick-start.md) · [API reference](docs/developers/api.md) · [Working examples](docs/developers/examples.md) · [Developer index](docs/developers/README.md)
 
 **AI agents** — use the consumer workflow when integrating a mod and the repository instructions when changing Kit. [Integration workflow](docs/developers/ai-integration.md) · [Repository instructions](AGENTS.md)
 

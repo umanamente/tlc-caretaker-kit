@@ -56,6 +56,8 @@ jobs:
 
   release:
     needs: check
+    outputs:
+      tag: ${{ steps.plan.outputs.tag || steps.select.outputs.resume_tag }}
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref_type == 'branch' &&
       github.ref_name == github.event.repository.default_branch &&
@@ -85,6 +87,7 @@ jobs:
             git merge-base --is-ancestor "refs/tags/$RESUME_TAG^{commit}" "origin/$RELEASE_BRANCH"
             git switch --detach "refs/tags/$RESUME_TAG"
             echo "resume=true" >> "$GITHUB_OUTPUT"
+            echo "resume_tag=$RESUME_TAG" >> "$GITHUB_OUTPUT"
           elif [[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/$RELEASE_BRANCH")" ]]; then
             echo "prepare=true" >> "$GITHUB_OUTPUT"
           fi
@@ -126,8 +129,47 @@ jobs:
             refs+=("refs/tags/$SDK_TAG")
           fi
           git push --atomic origin "${refs[@]}"
-      - name: Publish verified assets
+      - name: Publish the player and SDK archives on GitHub
         if: steps.plan.outputs.tag || steps.select.outputs.resume
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/release.py publish
+
+  nexus:
+    needs: release
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      needs.release.outputs.tag && vars.NEXUSMODS_FILE_ID != ''
+    runs-on: ubuntu-latest
+    environment: nexus
+    permissions:
+      contents: read
+    concurrency:
+      group: caretaker-kit-nexus-main-file
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
+      - name: Select and verify the player ZIP from the GitHub Release
+        id: player
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          NEXUSMODS_MOD_ID: ${{ vars.NEXUSMODS_MOD_ID }}
+          NEXUSMODS_FILE_ID: ${{ vars.NEXUSMODS_FILE_ID }}
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: python3 tools/nexus_release.py "$TAG"
+      - name: Upload the player ZIP to the Nexus Main File
+        if: steps.player.outputs.archive
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUSMODS_FILE_ID }}
+          filename: ${{ steps.player.outputs.archive }}
+          display_name: Caretaker Kit ${{ steps.player.outputs.version }}
+          version: ${{ steps.player.outputs.version }}
+          category: main
+          archive_existing_version: true
+          update_mod_version: true

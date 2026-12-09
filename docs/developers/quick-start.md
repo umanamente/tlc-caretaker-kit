@@ -4,7 +4,7 @@ Start with **Demo Beta**. Its one action writes a numbered line to the UE4SS log
 
 ## Install the smallest example
 
-1. Download `CaretakerKit-SDK-1.0.0.zip` from the GitHub Release. From a source checkout, run `python tools/build.py --sdk` to create the archive in `dist/`. Extract it to a working directory.
+1. Download `CaretakerKit-SDK-1.0.0.zip` under **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). From a source checkout, run `python tools/build.py --sdk` to create the archive in `dist/`. Extract it to a working directory.
 2. Close the game. In a test installation with UE4SS and no Kit host enabled, copy **only** `Mods/CaretakerKitDemoBeta` from the extracted archive into `Voyage/Binaries/Win64/ue4ss/Mods/`. The example includes its private SDK and enable marker.
 3. Load a world, return control to the character and press **Ctrl+Shift+F7** once. Find the following line in `Voyage/Binaries/Win64/ue4ss/UE4SS.log`. On a fresh run the first counter is 1.
 

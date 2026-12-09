@@ -2,12 +2,12 @@
 
 ## 1.0.0 release candidate
 
-December 8, 2026. Host and SDK 1.0.0 passed all 189 tests on Windows with Python 3.12.13, Lua 5.4 and Chromium. The suite also passed after bootstrap preparation in a fresh, single-commit repository without the previous Git objects. The prototype, player and SDK builds completed. Repeated release packaging produced the same SHA-256 for each public archive.
+December 8, 2026. Host and SDK 1.0.0 passed all 191 tests on Windows with Python 3.12.13, Lua 5.4 and Chromium. The suite also passed after bootstrap preparation in a separate public-source checkout. The prototype, player and SDK builds completed. Repeated release packaging produced the same SHA-256 for each public archive.
 
 | Candidate archive | Files | SHA-256 |
 |---|---:|---|
 | `CaretakerKit-1.0.0-player.zip` | 46 | `ad4112258d4fb547e52f3ebe8a71e367bfbd2ba40f53207659272444304280d8` |
-| `CaretakerKit-SDK-1.0.0.zip` | 35 | `f238a3f868682b09bf60a04e907fe662a6576f785e5073ead6a27f84cc939138` |
+| `CaretakerKit-SDK-1.0.0.zip` | 35 | `f610536a65833ad3bb09591ada9cc9743de04be8ef7dd1a214cd7b03755da13b` |
 
 The player digest above includes the SDK download URL stamped for `umanamente/tlc-caretaker-kit`. Both packages were verified locally. A plain player build from the checkout has an unset URL and a different digest.
 

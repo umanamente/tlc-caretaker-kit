@@ -2,6 +2,8 @@
 
 The Kit host adds shared mod settings, shortcuts and quick actions. SDK **1.0.0** is the private Lua client you ship with your mod. One consumer package serves players with UE4SS alone and players who also install the host.
 
+Download `CaretakerKit-SDK-*.zip` under **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). Every host release includes the current SDK, including releases that only update the player interface.
+
 ## API
 
 | I want to… | Start here |
