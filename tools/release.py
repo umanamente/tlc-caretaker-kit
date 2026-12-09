@@ -72,7 +72,8 @@ def classify(message):
 
 
 def commits(base, paths=()):
-    log = run("git", "log", "--no-merges", "--reverse", "--format=%B%x00", base + "..HEAD", "--", *paths)
+    revision = base + "..HEAD" if base else "HEAD"
+    log = run("git", "log", "--no-merges", "--reverse", "--format=%B%x00", revision, "--", *paths)
     return [msg.strip() for msg in log.split("\0") if msg.strip()]
 
 
@@ -95,6 +96,28 @@ def bullets(changes):
     return [f"- {c.summary}" + (f"\n  Migration: {c.migration}" if c.migration else "") for c in changes]
 
 
+def changes_since(tag, paths=()):
+    changes = []
+    for message in commits(tag, paths):
+        subject = message.splitlines()[0]
+        if subject == "chore(release): update changelogs" or re.fullmatch(r"chore\(release\): v" + VERSION_CORE, subject):
+            continue
+        change = classify(message)
+        if change:
+            changes.append(change)
+    return changes
+
+
+def changelog_changes(host_tag, sdk_tag):
+    host = [c for c in changes_since(host_tag) if c.scope != "sdk" or c.host_bump]
+    if sdk_tag:
+        sdk = [c for c in changes_since(sdk_tag) if c.scope == "sdk"]
+    else:
+        # The initial import can contain the SDK, demos and guides in one unscoped commit.
+        sdk = changes_since(None, ("sdk", "docs/developers", "demos"))
+    return host, sdk
+
+
 def plan(bootstrap=False):
     config = manifest()
     host, sdk = config["hostVersion"], config["clientVersion"]
@@ -104,11 +127,12 @@ def plan(bootstrap=False):
             return None
         stable_tag("v" + host)
         stable_tag("sdk-v" + sdk, "sdk-v")
-        return dict(host=host, sdk=sdk, sdk_changed=True, bootstrap=True, host_notes=[], sdk_notes=[])
+        host_changes, sdk_changes = changelog_changes(None, None)
+        return dict(host=host, sdk=sdk, sdk_changed=True, bootstrap=True,
+                    host_notes=bullets(host_changes), sdk_notes=bullets(sdk_changes))
     if bootstrap or (host_tag, sdk_tag) != ("v" + host, "sdk-v" + sdk):
         raise ValueError("Release tags and project.json must agree. Bootstrap is only for the first release.")
-    host_changes = [c for m in commits(host_tag) if (c := classify(m)) and c.host_bump]
-    sdk_changes = [c for m in commits(sdk_tag) if (c := classify(m)) and c.scope == "sdk"]
+    host_changes, sdk_changes = changelog_changes(host_tag, sdk_tag)
     for message in commits(host_tag, SDK_PATHS):
         require_sdk(classify(message))
     sdk_bump = max((c.bump for c in sdk_changes), default=0)
@@ -119,7 +143,7 @@ def plan(bootstrap=False):
         return None
     return dict(host=next_version(host, max(host_bump, PATCH)), sdk=next_version(sdk, sdk_bump),
                 sdk_changed=bool(sdk_bump), bootstrap=False, host_notes=bullets(host_changes),
-                sdk_notes=bullets(sdk_changes) if sdk_bump else [])
+                sdk_notes=bullets(sdk_changes))
 
 
 def write(path, content):
@@ -135,9 +159,22 @@ def stamp(path, old, new):
     write(path, source.replace(old, new))
 
 
-def add_section(path, version, notes):
-    title, rest = path.read_text(encoding="utf-8").split("\n", 1)
-    write(path, f"{title}\n\n## {version}\n\n" + "\n".join(notes) + "\n\n" + rest.lstrip())
+def update_changelog(path, heading, notes):
+    original = path.read_text(encoding="utf-8")
+    preamble, *sections = re.split(r"(?=^## )", original, flags=re.M)
+    kept = [section.rstrip() for section in sections
+            if section.splitlines()[0] not in {"## Unreleased", "## " + heading}]
+    if notes:
+        kept.insert(0, f"## {heading}\n\n" + "\n".join(notes))
+    result = "\n\n".join([preamble.rstrip(), *kept]) + "\n"
+    if result != original:
+        write(path, result)
+
+
+def update_unreleased():
+    host_changes, sdk_changes = changelog_changes(latest("v"), latest("sdk-v"))
+    update_changelog(ROOT / "CHANGELOG.md", "Unreleased", bullets(host_changes))
+    update_changelog(ROOT / "sdk/CHANGELOG.md", "Unreleased", bullets(sdk_changes))
 
 
 def release_notes(version):
@@ -174,11 +211,10 @@ def prepare(selection, repository):
         config["recommendedClient"] = sdk
     config.update(hostVersion=host, clientVersion=sdk)
     write(ROOT / "project.json", json.dumps(config, indent=2) + "\n")
-    if not selection["bootstrap"]:
-        if selection["sdk_changed"]:
-            add_section(ROOT / "sdk/CHANGELOG.md", sdk, selection["sdk_notes"])
-        status = "updated to" if selection["sdk_changed"] else "unchanged at"
-        add_section(ROOT / "CHANGELOG.md", host, [*selection["host_notes"], f"- Bundled SDK: {status} {sdk}."])
+    sdk_heading = sdk if selection["sdk_changed"] else "Unreleased"
+    update_changelog(ROOT / "sdk/CHANGELOG.md", sdk_heading, selection["sdk_notes"])
+    status = "updated to" if selection["sdk_changed"] else "unchanged at"
+    update_changelog(ROOT / "CHANGELOG.md", host, [*selection["host_notes"], f"- Bundled SDK: {status} {sdk}."])
 
 
 def checksums(archives):
@@ -286,6 +322,7 @@ def main():
     pack.add_argument("--record", action="store_true")
     pack.add_argument("--sdk-archive", type=Path, help="Verify and reuse an offline copy of the original asset")
     sub.add_parser("publish")
+    sub.add_parser("changelog")
     args = parser.parse_args()
     if args.command == "check-pr":
         change = classify(os.environ["PR_TITLE"] + "\n\n" + os.environ.get("PR_BODY", ""))
@@ -303,6 +340,8 @@ def main():
                     print("tag=v" + selection["host"], file=outputs)
                     if selection["sdk_changed"]:
                         print("sdk_tag=sdk-v" + selection["sdk"], file=outputs)
+    elif args.command == "changelog":
+        update_unreleased()
     elif args.command == "package":
         print(checksums(package(args.record, args.sdk_archive)), end="")
     else:

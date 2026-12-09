@@ -1,8 +1,12 @@
 # Releasing Caretaker Kit
 
-Every GitHub Release carries both the player ZIP named for the host and the developer ZIP named for the SDK, including host-only updates. Nexus Mods carries only the player ZIP. Direct mod authors to **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). Each release note identifies the bundled SDK and gives the SHA-256 of both downloads. The root changelog describes host releases. The SDK changelog travels inside the developer ZIP. [Release decision](adr/0021-independent-host-and-sdk-releases.md)
+Every GitHub Release carries both the player ZIP named for the host and the developer ZIP named for the SDK, including host-only updates. Nexus Mods carries only the player ZIP. Direct mod authors to **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). Each release note identifies the bundled SDK and gives the SHA-256 of both downloads. The root changelog describes host releases. The SDK changelog travels inside the developer ZIP.
 
 ## Commits and versions
+
+GitHub Actions maintains both changelogs from Conventional Commit messages on the default branch. On a successful push without a release, it refreshes the **Unreleased** sections. A release commit moves the relevant entries under the new version and retains earlier releases. Host-only releases keep pending SDK entries in the repository and distribute the original tagged SDK archive. To preview the pending entries locally, run `python tools/release.py changelog`.
+
+Bootstrap reads the repository's commit history. The first SDK entry set includes commits that touched the SDK, its developer guides or demos. After the first SDK tag, use the `sdk` scope for SDK changes. The workflow excludes its own changelog and tagging commits from the notes.
 
 Use a Conventional Commit subject. Examples include `fix(menu): restore the selected tab`, `feat(wheel): add a layout` and `fix(sdk): preserve an empty INI value`. Fixes, performance improvements and reverts produce a patch. Features produce a minor version. An exclamation mark before the subject colon or a `BREAKING CHANGE:` footer produces a major version.
 
@@ -18,7 +22,7 @@ Use the exact `sdk` scope for distributed Lua changes. An SDK release also bumps
 
 ## First publication and subsequent releases
 
-The intended repository name is `tlc-caretaker-kit`. The first public host and SDK versions are both `1.0.0`, with release tags `v1.0.0` and `sdk-v1.0.0`.
+Tag the host as `vX.Y.Z` and the SDK as `sdk-vA.B.C`. Bootstrap takes both starting versions from `project.json`.
 
 On the default branch, choose **CI and release → Run workflow → bootstrap** when ready for the first public release. Ordinary pushes run CI before that point. Bootstrap uses the current manifest versions, sets the SDK download URL, verifies both archives, and pushes a release commit with its host and SDK tags atomically. The release job needs permission to write contents and to push the release commit and tags. The workflow uses the repository's actual default branch.
 

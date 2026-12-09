@@ -28,7 +28,7 @@ class ReleaseTest(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.name", "Release Test")
         self.git("config", "user.email", "release@example.invalid")
-        self.commit("chore: start release fixture")
+        self.commit("feat: ship the host and its private SDK")
         config = self.read("project.json")
         self.host, self.sdk = config["hostVersion"], config["clientVersion"]
         self.assertIsNone(json.loads(self.cli("plan")))
@@ -112,6 +112,32 @@ class ReleaseTest(unittest.TestCase):
         config = self.read("project.json")
         self.assertEqual(config["recommendedClient"], sdk_patch)
         self.assertTrue(config["sdkUrl"].endswith(f"/v{second['host']}/CaretakerKit-SDK-{sdk_patch}.zip"))
+
+    def test_changelogs_from_bootstrap_through_a_documentation_only_push(self):
+        host_log = self.root / "CHANGELOG.md"
+        sdk_log = self.root / "sdk/CHANGELOG.md"
+        for path in (host_log, sdk_log):
+            self.assertIn("- ship the host and its private SDK", path.read_text(encoding="utf-8"))
+
+        self.commit("docs: explain the pause menu")
+        self.commit("docs(sdk): explain setting defaults")
+        self.assertIsNone(json.loads(self.cli("plan")))
+        self.cli("changelog")
+        self.assertIn("## Unreleased\n\n- explain the pause menu", host_log.read_text(encoding="utf-8"))
+        sdk_pending = sdk_log.read_text(encoding="utf-8")
+        self.assertIn("## Unreleased\n\n- explain setting defaults", sdk_pending)
+        self.commit("chore(release): update changelogs")
+        self.cli("changelog")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+        self.commit("fix(menu): restore the selected row")
+        version = self.prepare()["host"]
+        host_notes = host_log.read_text(encoding="utf-8")
+        self.assertIn(f"## {version}\n\n- explain the pause menu\n- restore the selected row", host_notes)
+        self.assertNotIn("## Unreleased", host_notes)
+        self.assertNotIn("update changelogs", host_notes)
+        self.assertEqual(sdk_log.read_text(encoding="utf-8"), sdk_pending)
+        self.assertEqual(host_notes.count("ship the host and its private SDK"), 1)
 
     def test_pull_request_and_push_require_sdk_classification(self):
         self.append("sdk/CaretakerKitClient.lua", "-- Unclassified fixture")

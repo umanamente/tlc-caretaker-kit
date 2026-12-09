@@ -98,6 +98,17 @@ jobs:
           args=()
           if [[ "$OPERATION" == bootstrap ]]; then args+=(--bootstrap); fi
           python tools/release.py prepare --repository "$GITHUB_REPOSITORY" "${args[@]}"
+      - name: Update pending changelogs for a push without a release
+        if: github.event_name == 'push' && steps.select.outputs.prepare == 'true' && !steps.plan.outputs.tag
+        run: |
+          python tools/release.py changelog
+          git add -- CHANGELOG.md sdk/CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "chore(release): update changelogs"
+            git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
+          fi
       - name: Test stamped source and verify both release archives
         if: steps.plan.outputs.tag || steps.select.outputs.resume
         env:
