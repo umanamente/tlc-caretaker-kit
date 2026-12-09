@@ -6,13 +6,25 @@ Caretaker Kit is an optional framework for The Last Caretaker Lua mods. Authors 
 
 **Mod authors** — download `CaretakerKit-SDK-1.0.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest) for the Lua modules, licensed examples and offline guides. Every release includes the SDK. [Quick start](docs/developers/quick-start.md) · [API reference](docs/developers/api.md) · [Working examples](docs/developers/examples.md) · [Developer index](docs/developers/README.md)
 
-**AI agents** — use the consumer workflow when integrating a mod and the repository instructions when changing Kit. [Integration workflow](docs/developers/ai-integration.md) · [Repository instructions](AGENTS.md)
-
 Update 7 checks confirmed local saving and restoration of profile and world settings. Steam Cloud transfer remains unverified. [Test record](docs/maintainers/testing.md)
 
 Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. To open a mod window from **Esc → Mod Settings**, select its command and return to your character.
 
 Enable **Debug** to see **Caretaker Kit → Compatibility**. This tab shows versions, negotiated features and the reason for any limitation for each detected mod. You can copy the report for its author. [Update 7 checks](docs/maintainers/testing.md#sdk-compatibility-diagnostics)
+
+## Using an AI coding agent?
+
+Open your mod's project in your coding agent. Copy this prompt into its chat.
+
+```text
+Add or update Caretaker Kit support in this mod. Follow this guide:
+https://github.com/umanamente/tlc-caretaker-kit/blob/main/docs/developers/ai-integration.md
+Find and integrate the mod's existing player settings and quick actions.
+Keep saved settings and shortcuts working, including when Kit is absent.
+Run the available tests and list any checks I should do in game.
+```
+
+For changes to the framework itself, see the [repository instructions](AGENTS.md).
 
 ## Quick actions
 
