@@ -1,0 +1,64 @@
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input:not([type]), input[type=text], input[type=number], textarea, [contenteditable=true] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.field-filters { margin-top:20px; border-top:1px solid var(--line); padding-top:10px; display:flex; flex-wrap:wrap; gap:6px 12px }
+.field-filters .hint { flex-basis:100% }
+.field-filters label { display:flex; align-items:center; gap:4px }
+.field-filters input { accent-color:var(--aqua) }
+.preference-row .row-title { display:inline }
+.preference-row .control { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center }
+.preference-row .field-reset { grid-column:2; grid-row:1; width:34px; min-width:34px; padding:3px; color:var(--gold); font-size:20px; background:none; border-color:transparent }
+.preference-row .field-reset.at-default { visibility:hidden; pointer-events:none }
+.preference-editor { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; min-width:0 }
+.preference-editor select,.preference-editor textarea { max-width:100% }
+.preference-row.wide-choices { grid-template-columns:minmax(0,1fr) }
+.preference-editor.field-choices { justify-content:flex-start }
+.field-check { display:inline-flex; align-items:center; gap:4px; padding:4px }
+.field-check input { accent-color:var(--aqua) }
+.preference-editor .button[aria-pressed=true] { background:var(--aqua); color:var(--dark) }
+.field-scale { --thumb-size:19px; --thumb-radius:calc(var(--thumb-size) / 2); width:clamp(100px,15vw,220px); max-width:100% }
+.field-rail { position:relative }
+.field-track { position:absolute; top:50%; inset-inline:var(--thumb-radius); height:5px; transform:translateY(-50%); border-radius:4px; background:linear-gradient(to right,var(--aqua) var(--fill,0%),#62868a var(--fill,0%)); pointer-events:none }
+.field-stop { position:absolute; top:50%; width:2px; height:9px; border-radius:2px; transform:translate(-50%,-50%); background:#afc7c4 }
+.field-scale input[type=range] { display:block; position:relative; width:100%; height:24px; min-width:0; margin:0; padding:0; border:0; background:transparent }
+.field-scale input[type=range]::-webkit-slider-runnable-track { height:var(--thumb-size); background:transparent }
+.field-scale input[type=range]::-webkit-slider-thumb { width:var(--thumb-size); height:var(--thumb-size); box-sizing:border-box }
+.field-scale input.legacy-position::-webkit-slider-thumb { opacity:0 }
+.field-ticks { position:relative; display:grid; grid-template-columns:minmax(0,1fr); margin-inline:var(--thumb-radius) }
+.field-tick { grid-area:1 / 1; justify-self:start; position:relative; transform:translateX(-50%) }
+.field-tick,.field-symbol { background:none; border:0; padding:2px 4px; color:var(--muted) }
+.field-tick[aria-pressed=true],.field-symbol:hover { color:var(--aqua) }
+.field-reading { min-width:3ch; text-align:right; font-variant-numeric:tabular-nums }
+.field-unit { border-left:1px solid var(--line); padding-left:7px; color:var(--aqua); font-size:.85em }
+.field-tag { color:var(--gold); padding-inline:4px; font-size:.85em }
+.preference-help { display:inline-block; }
+.preference-row { position:relative }
+.preference-row .row-change { position:absolute; overflow:hidden; clip-path:inset(50%); width:1px; height:1px }
+#fields { scrollbar-gutter:stable }
+.field-tooltip { display:none; position:absolute; z-index:4; left:0; top:calc(100% - 8px); max-width:min(100%,420px); width:max-content; max-height:32vh; overflow:auto; padding:10px 14px; background:var(--dark); border:1px solid var(--aqua); border-radius:5px; overflow-wrap:anywhere }
+.preference-help:not(.dismissed):is(:hover,:focus-within,.pinned) .field-tooltip { display:block }
+.preference-row:last-child .field-tooltip { top:auto; bottom:calc(100% - 8px) }
+.help-line { display:block; white-space:pre-wrap }
+.field-error { grid-column:1/-1; color:var(--gold); font-size:.85em }
+@media (max-width:760px) { .preference-editor { justify-content:flex-start } }
+.availability-notice { display:flex; align-items:flex-start; gap:12px; margin:9px 0 14px; padding:12px 16px; background:var(--dark); border-inline-start:2px solid var(--line) }
+.availability-notice.error { border-color:var(--gold) }
+.availability-notice > div { min-width:0 }
+.availability-icon { flex:none; width:1em; color:var(--aqua); text-align:center }
+.availability-notice.error .availability-icon { color:var(--gold) }
+.availability-notice.waiting .availability-icon { height:1em; margin-top:.2em; border:2px solid var(--line); border-top-color:var(--aqua); border-radius:50%; animation:availability-spin 1s linear infinite }
+@keyframes availability-spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) { .availability-notice.waiting .availability-icon { animation:none } }
+.availability-actions,.availability-details { margin-top:8px }
+.availability-details summary { color:var(--aqua); cursor:pointer }
+.availability-details pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text }
+
+.hidden-settings { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; padding:14px 0; color:var(--muted); }
+.hidden-count { display:inline-flex; align-items:center; gap:5px; font-variant-numeric:tabular-nums; }

@@ -1,0 +1,186 @@
+"""Exercise the release CLI in disposable Git repositories, with no GitHub connection."""
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import release
+
+
+class ReleaseTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for name in ("docs", "sdk", "src", "tools", "demos"):
+            shutil.copytree(release.ROOT / name, self.root / name, ignore=shutil.ignore_patterns("__pycache__"))
+        for name in (".gitattributes", ".gitignore", "project.json", "README.md", "CHANGELOG.md", "LICENSE"):
+            shutil.copyfile(release.ROOT / name, self.root / name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "Release Test")
+        self.git("config", "user.email", "release@example.invalid")
+        self.commit("chore: start release fixture")
+        config = self.read("project.json")
+        self.host, self.sdk = config["hostVersion"], config["clientVersion"]
+        self.assertIsNone(json.loads(self.cli("plan")))
+        self.prepare("--bootstrap")
+        self.cli("package", "--record")
+        self.tag(self.host, self.sdk)
+        self.original = self.root / "dist" / f"CaretakerKit-SDK-{self.sdk}.zip"
+        self.saved = self.root / "dist/initial-sdk.zip"
+        shutil.copyfile(self.original, self.saved)
+
+    def command(self, *args, ok=True, env=None):
+        variables = os.environ.copy()
+        variables.pop("GITHUB_OUTPUT", None)
+        variables.update(env or {})
+        result = subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8", env=variables)
+        if ok:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+        return result.stdout if ok else result.stderr
+
+    def git(self, *args):
+        return self.command("git", *args).strip()
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "--allow-empty", "-qm", message)
+
+    def cli(self, *args, **kwargs):
+        return self.command(sys.executable, "tools/release.py", *args, **kwargs)
+
+    def prepare(self, *args):
+        return json.loads(self.cli("prepare", "--repository", "example/kit", *args))
+
+    def read(self, path):
+        return json.loads((self.root / path).read_text(encoding="utf-8"))
+
+    def tag(self, host, sdk=None):
+        self.commit("chore(release): v" + host)
+        self.git("tag", "v" + host)
+        if sdk:
+            self.git("tag", "sdk-v" + sdk)
+
+    def append(self, path, text):
+        with (self.root / path).open("a", encoding="utf-8", newline="\n") as file:
+            file.write(text + "\n")
+
+    def test_host_and_sdk_releases_and_offline_retry(self):
+        self.append("docs/developers/quick-start.md", "Queued author example.")
+        self.commit("docs(sdk): document the queued example")
+        self.assertIsNone(json.loads(self.cli("plan")))
+        self.commit("fix(menu): restore selection")
+        host_patch = release.next_version(self.host, release.PATCH)
+        first = self.prepare()
+        self.assertEqual((first["host"], first["sdk"], first["sdk_changed"]), (host_patch, self.sdk, False))
+        self.cli("package", "--record", "--sdk-archive", str(self.saved))
+        self.assertEqual(self.original.read_bytes(), self.saved.read_bytes())
+        self.tag(host_patch)
+        self.cli("package", "--sdk-archive", str(self.saved))
+        with self.saved.open("ab") as file:
+            file.write(b"corruption")
+        self.assertIn("originating release", self.cli("package", "--sdk-archive", str(self.saved), ok=False))
+        with ZipFile(self.original) as old:
+            self.assertNotIn(b"Queued author example.", old.read("docs/developers/quick-start.md"))
+
+        self.append("sdk/CaretakerKitIni.lua", "-- SDK release fixture")
+        self.commit("fix(sdk): accept an empty INI value")
+        second = self.prepare()
+        sdk_patch = release.next_version(self.sdk, release.PATCH)
+        self.assertEqual((second["host"], second["sdk"]), (release.next_version(host_patch, release.PATCH), sdk_patch))
+        self.cli("package", "--record")
+        self.tag(second["host"], sdk_patch)
+        self.cli("package")
+        self.assertIsNone(json.loads(self.cli("plan")))
+        with ZipFile(self.root / "dist" / f"CaretakerKit-SDK-{sdk_patch}.zip") as new:
+            self.assertIn(b"Queued author example.", new.read("docs/developers/quick-start.md"))
+            self.assertIn(b"document the queued example", new.read("SDK/CHANGELOG.md"))
+            self.assertIn(b"accept an empty INI value", new.read("SDK/CHANGELOG.md"))
+            self.assertNotIn(b"restore selection", new.read("SDK/CHANGELOG.md"))
+            self.assertIn(sdk_patch.encode(), new.read("SDK/CaretakerKitIni.lua").splitlines()[0])
+        config = self.read("project.json")
+        self.assertEqual(config["recommendedClient"], sdk_patch)
+        self.assertTrue(config["sdkUrl"].endswith(f"/v{second['host']}/CaretakerKit-SDK-{sdk_patch}.zip"))
+
+    def test_pull_request_and_push_require_sdk_classification(self):
+        self.append("sdk/CaretakerKitClient.lua", "-- Unclassified fixture")
+        self.commit("fix(menu): update the wrong component")
+        base = "v" + self.host
+        error = self.cli("check-pr", base, "HEAD", env={"PR_TITLE": "docs(sdk): explain a field"}, ok=False)
+        self.assertIn("release-bearing (sdk)", error)
+        self.cli("check-pr", base, "HEAD", env={"PR_TITLE": "fix(sdk): correct the field"})
+        self.assertIn("release-bearing (sdk)", self.cli("plan", ok=False))
+
+    def test_highest_bump_and_breaking_migration(self):
+        self.commit("fix(menu): open a panel")
+        self.commit("fix(sdk): handle a default")
+        self.commit("feat(sdk)!: replace the old method\n\nBREAKING CHANGE: Use register instead of add.\n"
+                    "Move the handler to its last argument.\nHost-Change: minor")
+        plan = self.prepare()
+        self.assertEqual(plan["host"], release.next_version(self.host, release.MINOR))
+        self.assertEqual(plan["sdk"], release.next_version(self.sdk, release.MAJOR))
+        notes = (self.root / "sdk/CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("Use register instead of add. Move the handler to its last argument.", notes)
+        self.assertNotIn("Host-Change:", notes)
+        with self.assertRaisesRegex(ValueError, "migration"):
+            release.classify("feat(sdk)!: remove the old method")
+
+    def test_publish_resumes_verified_assets_without_overwriting(self):
+        # Keep the release and its assets in memory. Only Git reads hit the temporary repo.
+        assets = {}
+        info = None
+        writes = []
+        fail_upload = True
+        def remote(*args):
+            nonlocal info, fail_upload
+            if args[0] == "git":
+                return self.git(*args[1:])
+            self.assertEqual(args[:2], ("gh", "release"))
+            action = args[2]
+            if action == "create":
+                info = {"isDraft": True}
+            elif action == "upload":
+                path = Path(args[4])
+                if assets and fail_upload:
+                    fail_upload = False
+                    raise RuntimeError("interrupted")
+                self.assertNotIn(path.name, assets)
+                assets[path.name] = path.read_bytes()
+            elif action == "download":
+                (Path(args[-1]) / args[5]).write_bytes(assets[args[5]])
+                return ""
+            elif action == "edit":
+                info["isDraft"] = False
+            else:
+                self.fail(args)
+            writes.append(action)
+            return ""
+
+        def view(tag):
+            if info is None:
+                return None
+            return dict(info, assets=[dict(name=k, state="uploaded", size=len(v)) for k, v in assets.items()])
+
+        with ExitStack() as mocks:
+            for name, value in (("ROOT", self.root), ("DIST", self.root / "dist"), ("run", remote), ("release_info", view)):
+                mocks.enter_context(patch.object(release, name, value))
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                release.publish()
+            self.assertTrue(info["isDraft"])
+            release.publish()
+            release.publish()
+            self.assertEqual(writes, ["create", "upload", "upload", "edit"])
+            assets[self.original.name] = b"wrong bytes"
+            with self.assertRaisesRegex(ValueError, "Published asset differs"):
+                release.publish()
+            self.assertEqual(writes.count("upload"), 2)

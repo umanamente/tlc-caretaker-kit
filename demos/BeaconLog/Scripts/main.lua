@@ -1,0 +1,37 @@
+local client = require("beacon_log.vendor.CaretakerKitClient")
+local settings = require("beacon_log.settings")
+local mod = assert(client.connect({
+    modId = "example.beacon-log", modName = "Beacon Log", modVersion = "1.0.0",
+}))
+
+local preferences, text = settings.register(mod, client)
+local showRange, radius
+local function refresh(group)
+    local visible, status = group:get("showRange")
+    if status == "ready" then
+        showRange, radius = visible, group:get("radius")
+    else
+        showRange, radius = nil, nil
+    end
+end
+assert(preferences:onChanged(refresh))
+refresh(preferences)
+
+local count = 0
+local report = assert(mod.actions.register("report", {
+    label = text:key("report"), context = "any",
+    run = function(event)
+        count = count + 1
+        local range = showRange == nil and "unavailable" or (showRange and radius .. "m" or "hidden")
+        print(string.format("[Beacon Log] invocation=%d source=%s range=%s\n", count, event.source, range))
+    end,
+}))
+assert(mod.bindings.register(report, { default = "Ctrl+Shift+F10" }))
+assert(mod.quickMenu.offer(report, { text = "LOG" }))
+assert(mod:whenAvailable("ui", 1, "registerPage", function(ui)
+    assert(ui.registerPage("main", { label = "Beacon Log", buttons = { report } }))
+end))
+
+ModRef.OnUnload = function()
+    mod:disconnect()
+end

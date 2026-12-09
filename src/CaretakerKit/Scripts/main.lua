@@ -1,0 +1,128 @@
+local Client = require("caretakerkit.CaretakerKitClient")
+local Locale = require("caretakerkit.locale")
+local Service = require("caretakerkit.service")
+local Menu = require("caretakerkit.menu")
+local Wheel = require("caretakerkit.wheel")
+local Store = require("caretakerkit.binding_store")
+local WheelLayout = require("caretakerkit.wheel_layout")
+local Save = require("caretakerkit.save_store")
+local NativeSave = require("caretakerkit.save_native")
+
+local HOST_VERSION = "1.0.0"
+
+local function log(message)
+    print("[CaretakerKit] " .. message .. "\n")
+end
+
+local root = debug.getinfo(1, "S").source:gsub("\\", "/"):match("^@(.*)/Scripts/main%.lua$")
+local loadManifest = loadfile(root .. "/Scripts/caretakerkit/manifest.lua", "t", {})
+local manifest = loadManifest and loadManifest() or {}
+local loadBindings, saveBindings = Store.new(Client._wire, root .. "/bindings.ck")
+local loadWheel, saveWheel = Store.wheel(Client._wire, root .. "/wheel.ck")
+local profile = os.getenv("LOCALAPPDATA")
+local loadVisibility, saveVisibility = Store.new(Client._wire, profile and (profile .. "/CaretakerKit-visibility.ck") or (root .. "/visibility.ck"))
+local loadLanguage, saveLanguage = Store.new(Client._wire, profile and (profile .. "/CaretakerKit-language.ck") or (root .. "/language.ck"))
+Locale.preference = loadLanguage().language or "auto"
+Locale.refresh(Client._menuEntry)
+local saves = Save.new(Client._wire, NativeSave.new(), log)
+local service = Service.new(Client._wire, { version = HOST_VERSION, recommendedClient = manifest.recommendedClient,
+    sdkUrl = manifest.sdkUrl,
+    loadVisibility = loadVisibility, saveVisibility = saveVisibility, saveLanguage = saveLanguage,
+    protocols = "1", features = Client._wire.features, log = log, saves = saves,
+    loadBindings = loadBindings, saveBindings = saveBindings, wheelLayout = WheelLayout.new(loadWheel, saveWheel) })
+local menu = Menu.new(service, log)
+local wheel = Wheel.new(menu, service, log)
+menu.wheel = wheel
+local active, lastError = true, nil
+local lastNoticeOwner
+
+local ok, loop = pcall(LoopInGameThreadWithDelay, 50, function()
+    if not active then return end
+    local ran, err = pcall(function()
+        service:pump()
+        if not service.loading then
+            local owner = Client._wire.read(Client._menuEntry.noticeOwnerKey)
+            if service.session and owner and owner.owner ~= lastNoticeOwner then
+                Client._menuEntry.removeNotices()
+                lastNoticeOwner = owner.owner
+            end
+            menu:pump()
+        end
+    end)
+    if not ran and lastError ~= tostring(err) then
+        lastError = tostring(err)
+        log(lastError)
+    end
+end)
+if not ok or not loop then log("game thread unavailable: " .. tostring(loop)); return end
+
+local function inputFrame()
+    if not active or service.loading then return end
+    local ran, err = pcall(function()
+        menu:sampleShortcut()
+        wheel:pump()
+    end)
+    if not ran then
+        wheel:reset()
+        if lastError ~= tostring(err) then lastError = tostring(err); log("quick menu: " .. lastError) end
+    end
+end
+local frameOK, frame
+if type(LoopInGameThreadAfterFrames) == "function" then
+    frameOK, frame = pcall(LoopInGameThreadAfterFrames, 1, inputFrame)
+end
+if not frameOK or not frame then frameOK, frame = pcall(LoopInGameThreadWithDelay, 10, inputFrame) end
+menu.hasInputFrame = frameOK and frame ~= nil and frame ~= false
+if frameOK and frame and Key then
+    local function bind(code, event)
+        if not code then return end
+        local bound = pcall(RegisterKeyBind, code, {}, function()
+            if active and not service.loading then wheel:signal(event) end
+        end)
+        if not bound then log("quick menu key binding unavailable: " .. event) end
+    end
+    bind(Key.LEFT_MOUSE_BUTTON, "mousePress")
+elseif not frameOK or not frame then
+    log("quick menu input frame unavailable")
+end
+
+if type(RegisterLoadMapPreHook) == "function" and type(RegisterLoadMapPostHook) == "function" then
+    RegisterLoadMapPreHook(function()
+        service.loading = true
+        service:cancel()
+        saves:travel()
+        wheel:reset()
+        pcall(menu.stop, menu)
+    end)
+    RegisterLoadMapPostHook(function() service.loading = false end)
+end
+
+local saveHooks = {}
+local function saveEvent(event, callback)
+    if type(RegisterHook) ~= "function" then return end
+    local path = "/Script/Voyage.VoyageSaveIndicatorWidget:" .. event
+    local ok, pre, post = pcall(RegisterHook, path, function(_, ...)
+        if not active or service.loading then return end
+        local ran, err = pcall(callback, ...)
+        if not ran then log(event .. ": " .. tostring(err)) end
+    end)
+    if ok then saveHooks[#saveHooks + 1] = {path, pre, post} end
+end
+saveEvent("OnSaveGameBegin", function(player)
+    saves:beginSave(player:get():GetSaveGamePlatformUserIdK2())
+end)
+saveEvent("OnSaveGameCompleted", function(index, success, auto)
+    saves:completeSave(index:get(), success:get(), auto:get())
+end)
+
+ModRef.OnUnload = function()
+    active = false
+    if type(UnregisterHook) == "function" then
+        for _, hook in ipairs(saveHooks) do pcall(UnregisterHook, table.unpack(hook)) end
+    end
+    if CancelDelayedAction then pcall(CancelDelayedAction, loop) end
+    if CancelDelayedAction and frame then pcall(CancelDelayedAction, frame) end
+    service:stop()
+    wheel:reset()
+    pcall(menu.stop, menu)
+end

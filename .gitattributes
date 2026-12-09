@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+src/CaretakerKit/UI/wheel-preview-symbols.svg -text

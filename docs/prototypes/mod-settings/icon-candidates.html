@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Caretaker Kit icon candidates</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #f3efdf;
+    --muted: #aabeb8;
+    --aqua: #88e1cb;
+    --line: #426268;
+    --focus: #f0c884;
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0;
+    background: #0a2024;
+    color: var(--ink);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 1160px; margin: auto; padding: clamp(16px, 4vw, 48px) }
+  header { padding-bottom: 24px; border-bottom: 1px solid var(--line) }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: clamp(27px, 5vw, 43px); line-height: 1.15; letter-spacing: -.025em }
+  h2, summary { font-size: 19px; font-weight: 650 }
+  header p { max-width: 65ch; margin: 12px 0 16px; color: var(--muted) }
+  a { color: var(--aqua); text-underline-offset: 3px }
+  button, textarea { font: inherit }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px }
+  .key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px }
+  .key figcaption { color: var(--muted); font-size: 14px }
+  .dimensions { display: flex; gap: 14px }
+  .dimensions span { display: flex; gap: 6px; align-items: center; font-size: 14px }
+  .ring { display: grid; place-items: center; border-radius: 4px; background: #19373c }
+  .ring::before {
+    content: ""; width: 8px; height: 8px; border: 1px solid currentColor;
+    border-radius: 50%; color: var(--muted); opacity: .74;
+  }
+  .definitions { position: absolute; width: 0; height: 0; overflow: hidden }
+  .category { margin: 24px 0 }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 8px; margin: 10px 0 0; padding: 0; list-style: none;
+  }
+  .card {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    height: 100%; min-height: 68px; padding: 9px 12px;
+    border: 1px solid var(--line); border-radius: 5px;
+    background: linear-gradient(120deg, #163338, #11292d);
+  }
+  label.card { cursor: pointer }
+  label.card:hover { border-color: #749992 }
+  label.card:has(input:checked) { border-color: var(--aqua); background: #1b4144 }
+  .samples { display: flex; align-items: center; gap: 8px }
+  .samples svg {
+    display: block; flex: none; fill: none; stroke: var(--aqua); stroke-width: 1.65;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .wide { width: 26px; height: 26px }
+  .narrow { width: 20px; height: 20px }
+  .name { line-height: 1.25 }
+  .name strong { display: block; font-size: 15px; font-weight: 650 }
+  .name code { display: block; margin-top: 4px; color: var(--muted); font-size: 13px }
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--aqua); cursor: pointer }
+  .selection {
+    margin: 28px 0 22px; padding: clamp(14px, 3vw, 22px);
+    border: 1px solid var(--line); border-radius: 6px; background: #11292d;
+  }
+  .selection label { display: block; margin: 6px 0; color: var(--muted); font-size: 14px }
+  textarea {
+    display: block; width: 100%; min-height: 58px; padding: 8px 10px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 5px; background: #0a2024; color: var(--ink);
+    font: 14px/1.5 ui-monospace, Consolas, monospace;
+  }
+  .copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px }
+  button {
+    padding: 6px 11px; border: 1px solid var(--aqua); border-radius: 5px;
+    background: var(--aqua); color: #08272a; font-weight: 650; cursor: pointer;
+  }
+  button:disabled { opacity: .55; cursor: default }
+  [role=status] { color: var(--muted); font-size: 14px }
+  details { padding-top: 14px; border-top: 1px solid var(--line) }
+  summary { cursor: pointer }
+</style>
+</head>
+<body>
+<svg class="definitions" aria-hidden="true">
+  <defs>
+    <symbol id="icon-fabrication" viewBox="0 0 24 24"><path d="M3 6h17l2 2-3 3h-4l-2 3v3h4v3H6v-3h3v-3l-3-3H3z"/></symbol>
+    <symbol id="icon-repair" viewBox="0 0 24 24"><path d="M4 14 14 4a4.24 4.24 0 0 1 6 6L10 20a4.24 4.24 0 0 1-6-6ZM8 10l6 6m-4-8 6 6"/></symbol>
+    <symbol id="icon-salvage" viewBox="0 0 24 24"><path d="M8.5 7 10 4.4a2.3 2.3 0 0 1 4 0l3 5m-3.8-1 3.8 1 1-3.7m.5 6.3 2 3.5a2.3 2.3 0 0 1-2 3.5H13m2.5-2.5L13 19l2.5 2.5M9.5 19h-4a2.3 2.3 0 0 1-2-3.5l3-5m-3.8 1 3.8-1 1 3.7"/></symbol>
+    <symbol id="icon-blueprints" viewBox="0 0 24 24"><path d="M7 17V5a2.5 2.5 0 0 0-5 0v13a2 2 0 0 0 2 2h17V5H7M2 17h5m5-6h5v5m-5-5v5h2"/></symbol>
+    <symbol id="icon-placement" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5m4-3h8m-4-4v8"/></symbol>
+    <symbol id="icon-parts" viewBox="0 0 24 24"><path d="m3 8 3-5h6l3 5-3 5H6zM11 8a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM13 15l2-2 6 6-2 2m-4-4-2 2m4 0-2 2"/></symbol>
+    <symbol id="icon-conveyor" viewBox="0 0 24 24"><path d="M8 5h8v7H8zm4 0v3M5.5 12h13a3.5 3.5 0 0 1 0 7h-13a3.5 3.5 0 0 1 0-7ZM6 15.5h.01m6 0h.01m6 0h.01"/></symbol>
+    <symbol id="icon-sorting" viewBox="0 0 24 24"><path d="M3 12h5m0 0 6-6h7m-3-3 3 3-3 3m-10 3 6 6h7m-3-3 3 3-3 3"/></symbol>
+    <symbol id="icon-network" viewBox="0 0 24 24"><path d="M14.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM7.5 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm14 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM10.6 7.2 6.3 14.8m7.1-7.6 4.3 7.6M7.5 17h9"/></symbol>
+    <symbol id="icon-battery" viewBox="0 0 24 24"><path d="M3 7h16v10H3zm16 3h2v4h-2M7 10v4m4-4v4"/></symbol>
+    <symbol id="icon-crane" viewBox="0 0 24 24"><path d="M4 3h16M7 3v4m10-4v4M9 7h6v4H9zm3 4v3a3.5 3.5 0 1 1-3.5 3.5"/></symbol>
+    <symbol id="icon-fluid" viewBox="0 0 24 24"><path d="M12 3c-2 4-6 7.2-6 11a6 6 0 0 0 12 0c0-3.8-4-7-6-11Zm-3 11a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="icon-sonar" viewBox="0 0 24 24"><path d="M3 13a9 9 0 0 0 18 0M6 13a6 6 0 0 0 12 0m-9 0a3 3 0 0 0 6 0m-3 0 7-8"/></symbol>
+    <symbol id="icon-waypoint" viewBox="0 0 24 24"><path d="M19 9c0 5-7 11-7 11S5 14 5 9a7 7 0 0 1 14 0Zm-5 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"/></symbol>
+    <symbol id="icon-weather" viewBox="0 0 24 24"><path d="M6 14a3.8 3.8 0 1 1 .6-7.55 5.6 5.6 0 0 1 10.8.65A3.5 3.5 0 0 1 18 14Zm1 3-1 2m6-2-2 4m7-4-1 2"/></symbol>
+    <symbol id="icon-diving" viewBox="0 0 24 24"><path d="M3 9h14v5a3 3 0 0 1-3 3h-2l-2-2-2 2H6a3 3 0 0 1-3-3Zm14 3h1a2 2 0 0 0 2-2V5h2M6 12h2m4 0h2"/></symbol>
+    <symbol id="icon-fishing" viewBox="0 0 24 24"><path d="M3 12c4-6 9-7 14-2l4-3v10l-4-3c-5 5-10 4-14-2Zm5-.5h.01"/></symbol>
+    <symbol id="icon-cultivation" viewBox="0 0 24 24"><path d="M12 20v-9M3 5h3a6 6 0 0 1 6 6v2H9a6 6 0 0 1-6-6zm18 0h-3a6 6 0 0 0-6 6v2h3a6 6 0 0 0 6-6ZM8 20h8"/></symbol>
+    <symbol id="icon-robot" viewBox="0 0 24 24"><path d="M5 8h14v11H5zm7 0V4m-2 0h4M2.5 11v4m19-4v4M9 12h.01m6 0h.01M10 16h4"/></symbol>
+    <symbol id="icon-crew" viewBox="0 0 24 24"><path d="M15.5 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM4 20v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1z"/></symbol>
+    <symbol id="icon-medkit" viewBox="0 0 24 24"><path d="M3 8h18v12H3zm5 0V5h8v3m-4 3v6m-3-3h6"/></symbol>
+    <symbol id="icon-oxygen" viewBox="0 0 24 24"><path d="M9 6V3h6v3m3 5a6 6 0 0 0-12 0v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1ZM9 15h6"/></symbol>
+    <symbol id="icon-food" viewBox="0 0 24 24"><path d="M4 10h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6Zm-2 2h2m16 0h2M9 6l1-2m4 2 1-2"/></symbol>
+    <symbol id="icon-sleep" viewBox="0 0 24 24"><path d="M3 6v13m18-1v-4a3 3 0 0 0-3-3h-6v6m-9 0h18M6 11h3v3H6z"/></symbol>
+    <symbol id="icon-hotkeys" viewBox="0 0 24 24"><path d="M3 6h18v12H3zm3.5 4h.01m3.7 0h.01m3.6 0h.01m3.7 0h.01m-11 4h.01m3.7 0h7.3"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v12H3zm13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></symbol>
+    <symbol id="icon-accessibility" viewBox="0 0 24 24"><path d="M13.8 5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0ZM4 9l8 2 8-2m-8 2v4l-4 6m4-6 4 6"/></symbol>
+    <symbol id="icon-alerts" viewBox="0 0 24 24"><path d="M5 17h14l-2-3v-4a5 5 0 0 0-10 0v4Zm5 3a2 2 0 0 0 4 0M12 3v2"/></symbol>
+    <symbol id="icon-diagnostics" viewBox="0 0 24 24"><path d="M3 5h18v12H3zm5 15h8m-4-3v3M6 11h2l2-3 3 6 2-3h3"/></symbol>
+    <symbol id="icon-journal" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v13m-6-9 3 .5m6 0 3-.5"/></symbol>
+    <symbol id="icon-automation" viewBox="0 0 24 24"><path d="M8 6h8m-2-2 2 2-2 2m2 10H8m2-2-2 2 2 2M4 9v6m16-6v6M2 9h4V5H2zm16 10h4v-4h-4z"/></symbol>
+    <symbol id="icon-build" viewBox="0 0 24 24"><path d="m3 10 9-6 9 6v3l-9 6-9-6zm0 0 9 6 9-6m-9 6v3m-5-6 9-6"/></symbol>
+    <symbol id="icon-creature" viewBox="0 0 24 24"><path d="M3 17h18m-15 0c4-1 7-3 9-9 0 4 2 7 5 9M4 20h6m4 0h6"/></symbol>
+    <symbol id="icon-data" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6m4 6V6"/></symbol>
+    <symbol id="icon-inventory" viewBox="0 0 24 24"><path d="M3 9h18v10H3zm0 0 2-4h14l2 4m-12 4h6"/></symbol>
+    <symbol id="icon-lighting" viewBox="0 0 24 24"><path d="M9 17v-2a5 5 0 1 1 6 0v2zm1 3h4M12 2v1m8 5 1-1M4 8 3 7m18 5h1M2 12h1"/></symbol>
+    <symbol id="icon-navigation" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+    <symbol id="icon-paint" viewBox="0 0 24 24"><path d="M4 5h13v5H4zm13 2h3v7h-8v3m-2 0h4v5h-4z"/></symbol>
+    <symbol id="icon-power" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-13h-6z"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/></symbol>
+    <symbol id="icon-ship" viewBox="0 0 24 24"><path d="M6 10V7h9l3 3m-8-3V4m-7 7h18l-3 5H7zm0 8c2 0 2 1 4 1s2-1 5-1 3 1 5 1 2-1 4-1"/></symbol>
+    <symbol id="icon-tools" viewBox="0 0 24 24"><path d="m7 17-2 2 2 2 3-3m-3-1 6-6a5 5 0 0 1 6-6l-3 3 2 2 3-3a5 5 0 0 1-6 6l-5 5z"/></symbol>
+    <symbol id="icon-waves" viewBox="0 0 24 24"><path d="M2 8c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 18c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2"/></symbol>
+  </defs>
+</svg>
+<main>
+  <header>
+    <h1>Caretaker Kit icon candidates</h1>
+    <p>Of the 30 candidates, 29 joined the built-in catalog. The <code>repair</code> icon remains a preview. Select checkboxes to collect IDs.</p>
+    <figure class="key">
+      <figcaption>Sample sizes from left to right</figcaption>
+      <div class="dimensions">
+        <span><i class="ring wide" aria-hidden="true"></i> 26×26 px</span>
+        <span><i class="ring narrow" aria-hidden="true"></i> 20×20 px</span>
+      </div>
+    </figure>
+    <a href="#selection">Go to selected IDs</a>
+  </header>
+  <section class="category">
+    <h2>Construction and maintenance</h2>
+    <ul class="grid">
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-fabrication"/></svg>
+          <svg class="narrow"><use href="#icon-fabrication"/></svg>
+        </span>
+        <span class="name"><strong>Fabrication</strong><code>fabrication</code></span>
+        <input type="checkbox" value="fabrication">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-repair"/></svg>
+          <svg class="narrow"><use href="#icon-repair"/></svg>
+        </span>
+        <span class="name"><strong>Repair</strong><code>repair</code></span>
+        <input type="checkbox" value="repair">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-salvage"/></svg>
+          <svg class="narrow"><use href="#icon-salvage"/></svg>
+        </span>
+        <span class="name"><strong>Salvage</strong><code>salvage</code></span>
+        <input type="checkbox" value="salvage">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-blueprints"/></svg>
+          <svg class="narrow"><use href="#icon-blueprints"/></svg>
+        </span>
+        <span class="name"><strong>Blueprints</strong><code>blueprints</code></span>
+        <input type="checkbox" value="blueprints">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-placement"/></svg>
+          <svg class="narrow"><use href="#icon-placement"/></svg>
+        </span>
+        <span class="name"><strong>Object placement</strong><code>placement</code></span>
+        <input type="checkbox" value="placement">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-parts"/></svg>
+          <svg class="narrow"><use href="#icon-parts"/></svg>
+        </span>
+        <span class="name"><strong>Parts and fasteners</strong><code>parts</code></span>
+        <input type="checkbox" value="parts">
+    </label></li>
+    </ul>
+  </section>
+  <section class="category">
+    <h2>Logistics and ship systems</h2>
+    <ul class="grid">
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-conveyor"/></svg>
+          <svg class="narrow"><use href="#icon-conveyor"/></svg>
+        </span>
+        <span class="name"><strong>Conveyors</strong><code>conveyor</code></span>
+        <input type="checkbox" value="conveyor">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-sorting"/></svg>
+          <svg class="narrow"><use href="#icon-sorting"/></svg>
+        </span>
+        <span class="name"><strong>Sorting</strong><code>sorting</code></span>
+        <input type="checkbox" value="sorting">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-network"/></svg>
+          <svg class="narrow"><use href="#icon-network"/></svg>
+        </span>
+        <span class="name"><strong>Device network</strong><code>network</code></span>
+        <input type="checkbox" value="network">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-battery"/></svg>
+          <svg class="narrow"><use href="#icon-battery"/></svg>
+        </span>
+        <span class="name"><strong>Batteries</strong><code>battery</code></span>
+        <input type="checkbox" value="battery">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-crane"/></svg>
+          <svg class="narrow"><use href="#icon-crane"/></svg>
+        </span>
+        <span class="name"><strong>Cranes and lifts</strong><code>crane</code></span>
+        <input type="checkbox" value="crane">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-fluid"/></svg>
+          <svg class="narrow"><use href="#icon-fluid"/></svg>
+        </span>
+        <span class="name"><strong>Fluids and pumps</strong><code>fluid</code></span>
+        <input type="checkbox" value="fluid">
+    </label></li>
+    </ul>
+  </section>
+  <section class="category">
+    <h2>Exploration and resources</h2>
+    <ul class="grid">
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-sonar"/></svg>
+          <svg class="narrow"><use href="#icon-sonar"/></svg>
+        </span>
+        <span class="name"><strong>Sonar and scanning</strong><code>sonar</code></span>
+        <input type="checkbox" value="sonar">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-waypoint"/></svg>
+          <svg class="narrow"><use href="#icon-waypoint"/></svg>
+        </span>
+        <span class="name"><strong>Map markers</strong><code>waypoint</code></span>
+        <input type="checkbox" value="waypoint">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-weather"/></svg>
+          <svg class="narrow"><use href="#icon-weather"/></svg>
+        </span>
+        <span class="name"><strong>Weather</strong><code>weather</code></span>
+        <input type="checkbox" value="weather">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-diving"/></svg>
+          <svg class="narrow"><use href="#icon-diving"/></svg>
+        </span>
+        <span class="name"><strong>Diving</strong><code>diving</code></span>
+        <input type="checkbox" value="diving">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-fishing"/></svg>
+          <svg class="narrow"><use href="#icon-fishing"/></svg>
+        </span>
+        <span class="name"><strong>Fishing</strong><code>fishing</code></span>
+        <input type="checkbox" value="fishing">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-cultivation"/></svg>
+          <svg class="narrow"><use href="#icon-cultivation"/></svg>
+        </span>
+        <span class="name"><strong>Cultivation</strong><code>cultivation</code></span>
+        <input type="checkbox" value="cultivation">
+    </label></li>
+    </ul>
+  </section>
+  <section class="category">
+    <h2>Crew and life support</h2>
+    <ul class="grid">
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-robot"/></svg>
+          <svg class="narrow"><use href="#icon-robot"/></svg>
+        </span>
+        <span class="name"><strong>Robots and drones</strong><code>robot</code></span>
+        <input type="checkbox" value="robot">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-crew"/></svg>
+          <svg class="narrow"><use href="#icon-crew"/></svg>
+        </span>
+        <span class="name"><strong>Crew</strong><code>crew</code></span>
+        <input type="checkbox" value="crew">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-medkit"/></svg>
+          <svg class="narrow"><use href="#icon-medkit"/></svg>
+        </span>
+        <span class="name"><strong>Medical care</strong><code>medkit</code></span>
+        <input type="checkbox" value="medkit">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-oxygen"/></svg>
+          <svg class="narrow"><use href="#icon-oxygen"/></svg>
+        </span>
+        <span class="name"><strong>Oxygen</strong><code>oxygen</code></span>
+        <input type="checkbox" value="oxygen">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-food"/></svg>
+          <svg class="narrow"><use href="#icon-food"/></svg>
+        </span>
+        <span class="name"><strong>Food and cooking</strong><code>food</code></span>
+        <input type="checkbox" value="food">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-sleep"/></svg>
+          <svg class="narrow"><use href="#icon-sleep"/></svg>
+        </span>
+        <span class="name"><strong>Sleep and rest</strong><code>sleep</code></span>
+        <input type="checkbox" value="sleep">
+    </label></li>
+    </ul>
+  </section>
+  <section class="category">
+    <h2>Interface and controls</h2>
+    <ul class="grid">
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-hotkeys"/></svg>
+          <svg class="narrow"><use href="#icon-hotkeys"/></svg>
+        </span>
+        <span class="name"><strong>Shortcuts</strong><code>hotkeys</code></span>
+        <input type="checkbox" value="hotkeys">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-camera"/></svg>
+          <svg class="narrow"><use href="#icon-camera"/></svg>
+        </span>
+        <span class="name"><strong>Camera and photo mode</strong><code>camera</code></span>
+        <input type="checkbox" value="camera">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-accessibility"/></svg>
+          <svg class="narrow"><use href="#icon-accessibility"/></svg>
+        </span>
+        <span class="name"><strong>Accessibility</strong><code>accessibility</code></span>
+        <input type="checkbox" value="accessibility">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-alerts"/></svg>
+          <svg class="narrow"><use href="#icon-alerts"/></svg>
+        </span>
+        <span class="name"><strong>Alerts</strong><code>alerts</code></span>
+        <input type="checkbox" value="alerts">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-diagnostics"/></svg>
+          <svg class="narrow"><use href="#icon-diagnostics"/></svg>
+        </span>
+        <span class="name"><strong>Diagnostics</strong><code>diagnostics</code></span>
+        <input type="checkbox" value="diagnostics">
+    </label></li>
+    <li><label class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-journal"/></svg>
+          <svg class="narrow"><use href="#icon-journal"/></svg>
+        </span>
+        <span class="name"><strong>Journal and notes</strong><code>journal</code></span>
+        <input type="checkbox" value="journal">
+    </label></li>
+    </ul>
+  </section>
+  <section class="selection" id="selection">
+    <h2>Selected IDs</h2>
+    <label for="chosen-ids">IDs to share</label>
+    <textarea id="chosen-ids" placeholder="Select icons in the catalog" readonly></textarea>
+    <div class="copy-row">
+      <button id="copy" type="button" disabled>Copy IDs</button>
+      <span id="copy-status" role="status"></span>
+    </div>
+  </section>
+  <details>
+    <summary>The 13 original icons for comparison</summary>
+    <ul class="grid">
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-automation"/></svg>
+          <svg class="narrow"><use href="#icon-automation"/></svg>
+        </span>
+        <span class="name"><strong>Automation</strong><code>automation</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-build"/></svg>
+          <svg class="narrow"><use href="#icon-build"/></svg>
+        </span>
+        <span class="name"><strong>Construction</strong><code>build</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-creature"/></svg>
+          <svg class="narrow"><use href="#icon-creature"/></svg>
+        </span>
+        <span class="name"><strong>Creatures</strong><code>creature</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-data"/></svg>
+          <svg class="narrow"><use href="#icon-data"/></svg>
+        </span>
+        <span class="name"><strong>Data and statistics</strong><code>data</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-inventory"/></svg>
+          <svg class="narrow"><use href="#icon-inventory"/></svg>
+        </span>
+        <span class="name"><strong>Inventory and containers</strong><code>inventory</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-lighting"/></svg>
+          <svg class="narrow"><use href="#icon-lighting"/></svg>
+        </span>
+        <span class="name"><strong>Lighting</strong><code>lighting</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-navigation"/></svg>
+          <svg class="narrow"><use href="#icon-navigation"/></svg>
+        </span>
+        <span class="name"><strong>Navigation and map</strong><code>navigation</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-paint"/></svg>
+          <svg class="narrow"><use href="#icon-paint"/></svg>
+        </span>
+        <span class="name"><strong>Paint and decoration</strong><code>paint</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-power"/></svg>
+          <svg class="narrow"><use href="#icon-power"/></svg>
+        </span>
+        <span class="name"><strong>Power</strong><code>power</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-settings"/></svg>
+          <svg class="narrow"><use href="#icon-settings"/></svg>
+        </span>
+        <span class="name"><strong>Settings</strong><code>settings</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-ship"/></svg>
+          <svg class="narrow"><use href="#icon-ship"/></svg>
+        </span>
+        <span class="name"><strong>Ship and deck</strong><code>ship</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-tools"/></svg>
+          <svg class="narrow"><use href="#icon-tools"/></svg>
+        </span>
+        <span class="name"><strong>Tools</strong><code>tools</code></span>
+    </li>
+    <li class="card">
+        <span class="samples" aria-hidden="true">
+          <svg class="wide"><use href="#icon-waves"/></svg>
+          <svg class="narrow"><use href="#icon-waves"/></svg>
+        </span>
+        <span class="name"><strong>Water and ocean</strong><code>waves</code></span>
+    </li>
+    </ul>
+  </details>
+</main>
+<script>
+  const choices = [...document.querySelectorAll('input[type="checkbox"]')];
+  const chosenIds = document.getElementById("chosen-ids");
+  const copy = document.getElementById("copy");
+  const status = document.getElementById("copy-status");
+
+  function updateSelection() {
+    chosenIds.value = choices.filter(choice => choice.checked).map(choice => choice.value).join(", ");
+    copy.disabled = !chosenIds.value;
+    status.textContent = "";
+  }
+
+  for (const choice of choices) choice.addEventListener("change", updateSelection);
+  window.addEventListener("pageshow", updateSelection);
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(chosenIds.value);
+      status.textContent = "IDs copied.";
+    } catch {
+      chosenIds.focus();
+      chosenIds.select();
+      status.textContent = "Copy the selected IDs.";
+    }
+  });
+</script>
+</body>
+</html>

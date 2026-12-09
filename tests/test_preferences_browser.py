@@ -1,0 +1,558 @@
+"""Browser form regression tests. Requires Chromium and Playwright."""
+import unittest
+from urllib.parse import unquote
+
+from test_prototype import ROOT, Engine, payload
+from test_wheel_view import chromium_binary
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
+@unittest.skipUnless(sync_playwright and chromium_binary(), "requires Chromium and Playwright")
+class PreferencesBrowserTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        runtime = sync_playwright().start()
+        cls.addClassCleanup(runtime.stop)
+        cls.browser = runtime.chromium.launch(executable_path=chromium_binary())
+        cls.addClassCleanup(cls.browser.close)
+        _, cls.package = payload()
+
+    def open_page(self, language="ru"):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        prefix = "Mods/CaretakerKit/UI/"
+        page.set_content(self.package[prefix + "mods.html"].decode())
+        page.evaluate("language => document.documentElement.lang = language", language)
+        host = Engine().sandbox()
+        locale = host.eval('require("caretakerkit.locale")')[0]
+        locale.language = language
+        page.add_script_tag(content=locale.browserScript() + self.package[prefix + "localization.js"].decode())
+        page.add_script_tag(content=self.package[prefix + "shortcut.js"].decode())
+        page.add_script_tag(content=self.package[prefix + "mods.js"].decode())
+        return page
+
+    def test_filter_icons_always_visible_and_counts_by_category(self):
+        page = self.open_page("ru")
+        def group(mod, specs):
+            return dict(id=mod+"/config", mod=mod, label="Config", status="ready", version="1.1.1",
+                        fields=[dict(id=mod+"/config/"+name, label=name, tags=tags, alwaysVisible=always,
+                                     type="boolean", value=False, defaultValue=False) for name,tags,always in specs])
+        groups = [group("sample", [("Pinned","debug",True),("Trace","debug,debug",False),
+                                   ("Mixed","debug,cheat",False),("Cheat","cheat",False)]),
+                  group("other",[("Other debug","debug",False)])]
+        model = dict(actions=[], preferences=groups, compatibility=[], initialMod="sample", visibility={})
+        def render(visibility):
+            page.evaluate("m => ckModsUpdate(m)", dict(model,visibility=visibility))
+        render({})
+        self.assertTrue(page.get_by_role("switch",name="Pinned").is_visible())
+        counters = page.locator(".hidden-count")
+        self.assertEqual(counters.all_text_contents(), ["⚒Отладка 2","ϟЧиты 2"])
+        self.assertEqual(page.locator(".hidden-settings > .hint").inner_text(),"Скрыто параметров")
+        self.assertEqual(page.locator(".field-filters .field-tag").first.text_content(),
+                         page.locator(".preference-row .field-tag").first.text_content())
+        render({"debug":True})
+        self.assertEqual(counters.all_text_contents(),["ϟЧиты 2"])
+        render({"debug":True,"cheat":True})
+        self.assertEqual(page.locator(".hidden-settings").count(),0)
+        render({})
+        page.locator("#mod-other").click()
+        self.assertEqual(counters.all_text_contents(),["⚒Отладка 1"])
+
+    def test_reset_slot_slider_stops_and_language_preview_keep_drafts(self):
+        page = self.open_page("en")
+        for name in ("mods.css", "game_input.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/" + name].decode())
+        def field(id, **values):
+            return dict(id="sample/view/" + id, **values)
+        fields = [
+            field("switch", label="Names", type="boolean", value=False, defaultValue=False,
+                  description="**Bold** and `code` <b>literal</b>"),
+            field("radius", label="Radius", type="number", widget="slider", value=37.25, defaultValue=35,
+                  integer=True, unit="meter", options=[dict(id=str(n), label=str(n)) for n in (35,40,45,50)]),
+            field("lang", label="Language", type="string", widget="segments", value="auto", defaultValue="auto",
+                  language=True, options=[dict(id="auto", label="Automatic"),dict(id="fr",label="Français")]),
+            field("debug", label="Diagnostics", type="boolean", tags="debug", value=False, defaultValue=False),
+        ]
+        group = dict(id="sample/view",mod="sample",label="Sample",status="ready",version="1.2.3",fields=fields)
+        model = dict(initialMod="sample", preferences=[group], actions=[], visibility={})
+        page.evaluate("model => ckModsUpdate(model)",model)
+        toggle = page.get_by_role("switch",name="Names")
+        coords = toggle.bounding_box()
+        switch_row = page.locator(".preference-row").first
+        reset = switch_row.locator(".field-reset")
+        self.assertTrue(reset.is_hidden())
+        toggle.click()
+        self.assertEqual(coords,toggle.bounding_box())
+        self.assertTrue(reset.is_visible())
+        self.assertIn("Off",reset.get_attribute("title"))
+        reset.click()
+        self.assertEqual(coords,toggle.bounding_box())
+        self.assertFalse(toggle.is_checked())
+        switch_row.locator(".field-symbol").hover()
+        self.assertEqual(switch_row.locator("[role=tooltip] strong").inner_text(),"Bold")
+        self.assertEqual(switch_row.locator("[role=tooltip] b").count(),0)
+        page.keyboard.press("Escape")
+        self.assertTrue(switch_row.locator("[role=tooltip]").is_hidden())
+        self.assertEqual(page.locator(".field-tick").count(),4)
+        self.assertEqual(page.locator(".field-reading").inner_text(),"37.25")
+        page.get_by_role("button",name="45",exact=True).click()
+        self.assertEqual(page.locator(".field-reading").inner_text(),"45")
+        self.assertTrue(page.get_by_text("Diagnostics",exact=True).is_hidden())
+        page.get_by_role("button",name="Français").click()
+        self.assertIn("previewLanguage|sample/view/lang|1.2.3/fr",unquote(page.title()))
+        translated = dict(group,fields=[dict(f,label="Noms") if f["label"]=="Names" else f for f in fields])
+        page.evaluate("g => { ckModsPreview('sample/view/lang','fr',[g],{}); ckModsResult(1,true,''); }",translated)
+        self.assertTrue(page.get_by_role("switch",name="Noms").is_visible())
+        self.assertEqual(page.locator(".field-reading").inner_text(),"45")
+        page.locator("#defaults").click()
+        self.assertTrue(toggle.is_visible())
+        self.assertEqual(page.locator(".field-reading").inner_text(),"37.25")
+        page.get_by_role("checkbox", name="Debug", exact=True).check()
+        self.assertIn("|visibility|debug|1",page.title())
+        model["visibility"]["debug"] = True
+        page.evaluate("m => {ckModsUpdate(m); ckModsResult(2,true,'')}",model)
+        self.assertTrue(page.get_by_role("switch",name="Diagnostics").is_visible())
+
+    def test_range_tracks_fill_and_align_stops_with_the_thumb_and_labels(self):
+        page = self.open_page("en")
+        for name in ("mods.css", "game_input.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/" + name].decode())
+        def slider(id, **spec):
+            return dict(id=f"paintmanager/display/{id}",label=id,type="number",widget="slider",**spec)
+        options = [dict(id=str(n),label=str(n)) for n in (35,40,45,50)]
+        fields = [slider("Radius",value=35,defaultValue=35,options=options),
+                  slider("Fraction",value=0.5,defaultValue=0.25,min=0.25,max=1.1,step=0.25),
+                  slider("Continuous",value=2,defaultValue=2,min=0,max=10),
+                  slider("Dense",value=0,defaultValue=0,min=0,max=1000,step=1)]
+        group = dict(id="paintmanager/display",mod="paintmanager",label="PaintManager",status="ready",version="1.2.3",fields=fields)
+        page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})",group)
+        scales = page.locator(".field-scale")
+        first = scales.nth(0)
+        track = first.locator(".field-track")
+        marks = track.locator(".field-stop")
+        self.assertEqual(marks.count(),4)
+        self.assertEqual(track.evaluate("t=>getComputedStyle(t).getPropertyValue('--fill')"),"0%")
+        self.assertIn("linear-gradient",track.evaluate("t=>getComputedStyle(t).backgroundImage"))
+        def center(node):
+            box = node.bounding_box()
+            return box["x"] + box["width"]/2
+        for width in (1280,760):
+            page.set_viewport_size(dict(width=width,height=900))
+            rect = track.bounding_box()
+            self.assertGreater(rect["height"],0)
+            for i in range(4):
+                mark = marks.nth(i)
+                self.assertAlmostEqual(center(mark), rect["x"] + rect["width"]*i/3,delta=1)
+                self.assertAlmostEqual(center(mark),center(first.locator(".field-tick").nth(i)),delta=1)
+        first.get_by_role("button",name="45").click()
+        self.assertAlmostEqual(float(track.evaluate("t=>t.style.getPropertyValue('--fill')")[:-1]),200/3)
+        first.get_by_role("slider").press("ArrowRight")
+        self.assertEqual(track.evaluate("t=>t.style.getPropertyValue('--fill')"),"100%")
+        self.assertEqual(first.get_by_role("slider").get_attribute("aria-valuetext"),"50")
+        self.assertEqual(scales.nth(1).locator(".field-stop").count(),4)
+        self.assertAlmostEqual(float(scales.nth(1).locator(".field-stop").last.evaluate("m=>m.style.left")[:-1]), 0.75/0.85*100,places=3)
+        self.assertEqual(scales.nth(2).locator(".field-stop").count(),0)
+        self.assertEqual(scales.nth(3).get_by_role("slider").get_attribute("step"),"1")
+        self.assertLessEqual(scales.nth(3).locator(".field-stop").count(),17)
+
+    def test_gameplay_action_offers_apply_discard_and_stay_with_drafts(self):
+        page = self.open_page("en")
+        action = dict(id="sample/open",mod="sample",label="Open paint window",page="Sample",available=True,gameplay=True)
+        group = dict(id="sample/view",mod="sample",label="Sample",status="ready",version="1.2.3",
+                     fields=[dict(id="sample/view/test",label="My setting",type="boolean",value=True,defaultValue=True)])
+        page.evaluate("m => ckModsUpdate(m)",dict(initialMod="sample",actions=[action],preferences=[group]))
+        page.get_by_role("switch",name="My setting").click()
+        open_window = page.get_by_role("button",name="Open",exact=True)
+        open_window.click()
+        page.get_by_role("button",name="Stay").click()
+        self.assertFalse(page.get_by_role("switch",name="My setting").is_checked())
+        open_window.click()
+        page.get_by_role("button",name="Apply and open").click()
+        self.assertIn("|applyAction||sample/open;sample/view/test:1.2.3:false",unquote(page.title()))
+        page.evaluate("ckModsResult(1,false,'')")
+        open_window.click()
+        page.get_by_role("button",name="Discard and open").click()
+        self.assertIn("|action|sample/open|",unquote(page.title()))
+
+    def test_multiple_choices_keep_declaration_order_and_reset_to_default(self):
+        page = self.open_page("en")
+        group = dict(id="sample/view",mod="sample",label="Sample",status="ready",version="4.5.6",
+                     fields=[dict(id="sample/view/choices",label="Include",type="string",widget="checkboxes",
+                                  multiple=True,defaultValue="a",value="a",options=[
+                                      dict(id="a",label="Alpha"),dict(id="b",label="Beta"),dict(id="c",label="Gamma")])])
+        page.evaluate("g => ckModsUpdate({initialMod:'sample',actions:[],preferences:[g]})",group)
+        page.get_by_role("checkbox",name="Gamma").check()
+        page.get_by_role("checkbox",name="Beta").check()
+        self.assertTrue(page.get_by_role("checkbox",name="Alpha").is_checked())
+        page.locator("#apply").click()
+        self.assertIn("sample/view/choices:4.5.6:a%2Cb%2Cc",unquote(page.title()))
+        page.evaluate("ckModsResult(1,false,'')")
+        page.locator(".field-reset").click()
+        self.assertTrue(page.get_by_role("checkbox",name="Alpha").is_checked())
+        self.assertFalse(page.get_by_role("checkbox",name="Beta").is_checked())
+
+    def test_packaged_settings_languages_and_mod_owned_labels(self):
+        for language, heading, close, panel, copy in [
+            ("en", "Mod Settings", "Close settings", "Compatibility", "Copy for author"),
+            ("ru", "Настройки модов", "Закрыть настройки", "Совместимость", "Скопировать для автора"),
+        ]:
+            with self.subTest(language=language):
+                page = self.open_page(language)
+                mod = dict(id="fixture", name="Player {0}", modVersion="1.0", clientVersion="0.1",
+                           hostVersion="0.12", features="", protocol=None, reasons=[], report="fixture")
+                page.evaluate("model => ckModsUpdate(model)", dict(actions=[], preferences=[], compatibility=[mod], visibility={"debug":True}))
+                self.assertEqual(page.locator(".window-title").inner_text(), heading)
+                self.assertEqual(page.locator("#close").get_attribute("aria-label"), close)
+                page.get_by_role("button", name=panel, exact=True).click()
+                self.assertTrue(page.get_by_role("button", name=f"{copy} · Player {{0}} · fixture").is_visible())
+
+    def open_shortcut(self):
+        page = self.open_page()
+        page.evaluate("model => ckModsUpdate(model)", dict(initialMod="beta", preferences=[], actions=[
+            dict(id="beta/ping", mod="beta", label="Ping", page="Beta", available=True,
+                 assigned="F8", defaultKey="F8", keyVisible=True),
+        ]))
+        page.locator("#section-keys").click()
+        page.locator(".key-button").click()
+        return page
+
+    def send_key(self, page, key, key_code, event_type="keydown", **properties):
+        return page.evaluate("""([type, init]) => document.activeElement.dispatchEvent(
+            new KeyboardEvent(type, {bubbles: true, cancelable: true, ...init}))""",
+                             [event_type, dict(key=key, keyCode=key_code, **properties)])
+
+    def test_cef_shortcuts_reach_host_with_empty_code(self):
+        for key, vk, properties, expected in [
+            ("F6", 117, {}, "F6"), ("F7", 118, dict(ctrlKey=True, shiftKey=True), "Ctrl+Shift+F7"),
+            ("л", 75, {}, "K"), ("!", 49, dict(shiftKey=True), "Shift+ONE"),
+            ("F12", 0, {}, "F12"), ("ArrowLeft", 37, {}, "LEFT"),
+            ("л", 75, dict(code="KeyJ"), "J"),
+        ]:
+            with self.subTest(key=key, expected=expected):
+                page = self.open_shortcut()
+                self.send_key(page, key, vk, **properties)
+                self.assertEqual(page.locator(".shortcut-capture").get_attribute("data-listening"), "false")
+                self.assertFalse(self.send_key(page, key, vk, repeat=True, **properties))
+                self.assertFalse(self.send_key(page, key, vk, "keyup", **properties))
+                page.get_by_role("button", name="Подтвердить").click()
+                self.assertEqual(unquote(page.title()), f"CKM|1|shortcut|beta/ping|{expected}")
+
+    def test_cef_shortcut_dialog_preserves_navigation_and_rejects_unsupported_keys(self):
+        page = self.open_shortcut()
+        capture = page.locator(".shortcut-capture")
+        status = page.locator("#shortcut-status")
+        for key, vk in [("Control", 17), ("Shift", 16), ("Alt", 18)]:
+            self.send_key(page, key, vk)
+            self.assertEqual(status.get_attribute("data-kind"), "info")
+            self.assertEqual(capture.get_attribute("data-listening"), "true")
+        for key, vk, properties in [("1", 97, dict(location=3)), (";", 186, {}), ("Meta", 91, dict(metaKey=True))]:
+            self.send_key(page, key, vk, **properties)
+            self.assertEqual(status.get_attribute("data-kind"), "error")
+            self.assertEqual(capture.get_attribute("data-listening"), "true")
+        self.send_key(page, "F1", 112)
+        self.assertTrue(page.get_by_role("button", name="Подтвердить").is_disabled())
+        self.assertTrue(self.send_key(page, "Tab", 9))
+        self.assertTrue(self.send_key(page, "Tab", 9, "keyup"))
+        self.send_key(page, "Escape", 27)
+        self.assertEqual(page.locator("dialog[open]").count(), 0)
+        self.assertNotIn("|shortcut|", page.title())
+
+    def test_edit_after_conflict_uses_current_revision_and_preserves_other_drafts(self):
+        page = self.open_page()
+        fields = [dict(id=f"test/general/{name}", label=name, type="string",
+                       value="old", defaultValue="old") for name in ("first", "second", "third")]
+        group = dict(mod="test", label="Test", status="ready", version="1.2.3", fields=fields)
+        model = dict(actions=[], initialMod="test", preferences=[group])
+        update = "model => window.ckModsUpdate(model)"
+        page.evaluate(update, model)
+        for field in fields:
+            page.get_by_label(field["label"], exact=True).fill("draft")
+        page.locator("#apply").click()
+        self.assertIn("test/general/first:1.2.3:draft", unquote(page.title()))
+
+        fields[0]["value"], fields[2]["value"] = "external", "external third"
+        group["version"] = "1.2.4"
+        page.evaluate(update, model)
+        page.evaluate('ckModsResult(1, false, "settings_conflict")')
+        self.assertEqual(page.get_by_label("second", exact=True).input_value(), "draft")
+        self.assertIn("external", page.locator("#fields").inner_text())
+        page.get_by_label("first", exact=True).fill("revised")
+        page.get_by_role("button", name="Оставить моё значение · third").click()
+        page.locator("#apply").click()
+        edits = set(unquote(page.title()).split("|")[-1].split(","))
+        self.assertEqual(edits, {"test/general/first:1.2.4:revised",
+                                 "test/general/second:1.2.4:draft", "test/general/third:1.2.4:draft"})
+
+    def test_external_kit_id_has_its_own_settings_and_navigation(self):
+        page = self.open_page()
+        page.evaluate("model => window.ckModsUpdate(model)", {
+            "actions": [dict(id="kit/run", mod="kit", label="Consumer action", page="External mod", available=True)],
+            "preferences": [],
+        })
+        self.assertEqual(page.locator("#edit-layout").count(), 1)
+        page.get_by_role("button", name="External mod", exact=True).click()
+        self.assertEqual(page.locator("#mod-title").inner_text(), "External mod")
+        self.assertEqual(page.get_by_text("Consumer action", exact=True).count(), 1)
+        self.assertEqual(page.locator("#edit-layout").count(), 0)
+        page.get_by_role("button", name="Caretaker Kit", exact=True).click()
+        self.assertEqual(page.locator("#edit-layout").count(), 1)
+        self.assertEqual(page.locator('[id="mod-kit"]').count(), 1)
+
+    def test_debug_only_compatibility_navigation_and_clipboard_paths(self):
+        page = self.open_page()
+        report = "Тест (qa.mapping)\nДоступные возможности: actions.1.register"
+        mod = dict(id="qa.mapping", name="Тест", modVersion="1.2.0", clientVersion="0.9.0", recommended="0.11.0",
+                   hostVersion="0.12.1", protocol="1", features="actions.1.register", outdated=True,
+                   reasons=["Доступно обновление клиента. Автор мода может обновить встроенный SDK."], report=report)
+        action = dict(id="test/open", mod="test", label="Open", page="Test", available=True)
+        model = dict(actions=[action], preferences=[], compatibility=[mod],initialMod="test")
+        update = "model => ckModsUpdate(model)"
+        page.evaluate(update, model)
+        self.assertNotIn("Доступно обновление клиента", page.locator("body").inner_text())
+        kit = page.locator("#mod-_caretakerkit")
+        kit.click()
+        tab = page.get_by_role("button",name="Совместимость",exact=True)
+        self.assertEqual(tab.count(),0)
+        debug = dict(model, visibility={"debug":True})
+        page.evaluate(update,debug)
+        self.assertTrue(tab.is_visible())
+        self.assertEqual(tab.locator(".field-tag").get_attribute("title"),"Отладка")
+        page.locator("#mod-test").click()
+        self.assertEqual(tab.count(),0)
+        self.assertNotIn("Доступно обновление клиента",page.locator("body").inner_text())
+        kit.click()
+        self.assertNotIn("Доступно обновление клиента",page.locator("body").inner_text())
+        tab.click()
+        self.assertIn("Протокол 1", page.locator(".compatibility-row").inner_text())
+        page.evaluate(update,dict(model, visibility={"cheat":True}))
+        self.assertEqual(tab.count(),0)
+        self.assertEqual(page.locator("#section-settings").get_attribute("aria-current"),"page")
+        self.assertNotIn("Доступно обновление клиента",page.locator("body").inner_text())
+        page.evaluate(update,debug)
+        tab.click()
+        self.assertIn("Доступно обновление клиента", page.locator(".compatibility-row").inner_text())
+        copy = page.get_by_role("button", name="Скопировать для автора · Тест · qa.mapping")
+        page.evaluate('''Object.defineProperty(navigator, 'clipboard', {configurable:true,
+            value:{ writeText: async text => {window.copied = text} }})''')
+        copy.click()
+        self.assertEqual(report, page.evaluate("copied"))
+        page.evaluate('''Object.defineProperty(navigator, 'clipboard', {configurable:true, value:undefined});
+            document.execCommand = command => {
+                const text = document.activeElement;
+                window.copied = text.value.slice(text.selectionStart, text.selectionEnd);
+                return command === 'copy';
+            }; window.copied = null''')
+        copy.click()
+        self.assertEqual(report, page.evaluate("copied"))
+        page.evaluate("document.execCommand = () => false")
+        copy.click()
+        text = page.get_by_role("textbox", name="Текст отчёта")
+        self.assertTrue(text.is_visible())
+        self.assertEqual(report, text.input_value())
+        self.assertTrue(text.evaluate("el => el.readOnly && el.selectionEnd === el.value.length"))
+        page.get_by_role("button", name="Закрыть", exact=True).click()
+        self.assertTrue(copy.evaluate("el => el === document.activeElement"))
+
+    def test_saved_false_and_empty_text_render_and_long_draft_reaches_lua(self):
+        page = self.open_page()
+        common = {"unit": None, "hint": None, "min": None, "max": None, "step": None,
+                  "options": [], "restart": False}
+        fields = [
+            dict(common, id="test/general/enabled", type="boolean", label="Enabled", value=False, defaultValue=True),
+            *(dict(common, id=f"test/general/text{i}", type="string", label=f"Text {i}", value="", defaultValue="")
+              for i in range(8)),
+        ]
+        page.evaluate("model => window.ckModsUpdate(model)", {
+            "actions": [], "initialMod": "test", "preferences": [
+                {"mod": "test", "label": "Test", "status": "ready", "version": "1.2.3", "fields": fields},
+            ],
+        })
+        self.assertFalse(page.get_by_label("Enabled", exact=True).is_checked())
+        self.assertEqual(page.get_by_label("Text 0", exact=True).input_value(), "")
+        page.get_by_role("button", name="Сбросить · Enabled").click()
+        self.assertTrue(page.get_by_label("Enabled", exact=True).is_checked())
+        value = "雪,:|% " * 20
+        for index in range(8):
+            page.get_by_label(f"Text {index}", exact=True).fill(value)
+        page.locator("#apply").click()
+
+        host = Engine().sandbox()
+        host.globals().viewClass = host.execute(
+            (ROOT / "src/CaretakerKit/Scripts/caretakerkit/mod_settings.lua").read_text(encoding="utf-8")
+        )
+        host.execute('''
+            view = setmetatable({lastCommand=0, browser={
+                ExecuteJavascript=function(_,script) ack=script end,
+            }},viewClass)
+            view.command = function(_, _, _, seq, name, _, value)
+                assert(seq == 1 and name == "apply")
+                draft = value
+            end
+        ''')
+        for _ in range(24):
+            title = page.title()
+            self.assertLess(len(title), 1450)
+            host.eval("function(title) view:receivePart(nil,nil,title) end")(title)
+            if (draft := host.globals().draft) is not None:
+                break
+            page.evaluate(host.globals().ack)
+        else:
+            self.fail("The entire settings draft did not reach Lua")
+        edits = {key: (before, unquote(edited))
+                 for key, before, edited in (entry.split(":") for entry in draft.split(","))}
+        self.assertEqual(edits["test/general/enabled"], ("1.2.3", "true"))
+        self.assertEqual(edits["test/general/text7"], ("1.2.3", value))
+        self.assertEqual(len(edits), 9)
+        page.evaluate("window.ckModsSaving(1)")
+        self.assertEqual(page.locator("#state").inner_text(), "Сохраняется…")
+        page.evaluate('window.ckModsResult(1, false, "Ошибка записи")')
+        self.assertEqual(page.get_by_label("Text 7", exact=True).input_value(), value)
+
+    @staticmethod
+    def scoped_group(scope):
+        return dict(
+            id=f"test/{scope}", mod="test", label=f"Group {scope}", scope=scope,
+            status="ready", version="1.2.3", fields=[
+                dict(id=f"test/{scope}/text", label=f"Preference {scope}", type="string",
+                     value="saved", defaultValue="default"),
+            ],
+        )
+
+    def test_scoped_fields_show_loading_and_each_write_status(self):
+        page = self.open_page()
+        world, profile = self.scoped_group("world"), self.scoped_group("profile")
+        profile["persistence"] = "saved"
+        model = dict(actions=[], context="title", initialMod="test", preferences=[profile, world])
+        world["status"] = "settings_loading"
+        update = "model => ckModsUpdate(model)"
+        page.evaluate(update, model)
+        self.assertTrue(page.get_by_text("Профиль · Записано в сохранение.", exact=True).is_visible())
+        self.assertTrue(page.get_by_text("Загрузите сохранение", exact=True).is_visible())
+        self.assertEqual(page.get_by_label("Preference world", exact=True).count(), 0)
+        self.assertTrue(page.get_by_label("Preference profile", exact=True).is_enabled())
+        world["status"] = "ready"
+        for state, text in [
+            ("staged", "Ожидает сохранения игры."),
+            ("staged_local", "Записано локально. Ожидает сохранения игры."),
+            ("local_saved", "Записано локально. Перенос в сейв ожидает."),
+            ("saved", "Записано в сохранение."),
+            ("save_failed", "Игра не сохранила изменения."),
+            ("mirror_error", "Не удалось обновить локальную копию."),
+        ]:
+            with self.subTest(state=state):
+                world["persistence"] = state
+                page.evaluate(update, model)
+                self.assertRegex(page.locator("#fields").inner_text(), f"Этот мир · .*{text}")
+                self.assertTrue(page.get_by_label("Preference world", exact=True).is_enabled())
+
+    def test_wait_stop_retry_timeout_and_recovery_without_exposing_provider_text(self):
+        page = self.open_page("en")
+        page.clock.install()
+        account = self.scoped_group("profile")
+        account.update(status="settings_waiting_account", modVersion="1.2.3", canPause=True)
+        model = dict(actions=[], context="title", initialMod="test", kitVersion="0.14.0", preferences=[account])
+        update = "model => ckModsUpdate(model)"
+        page.evaluate(update, model)
+        page.get_by_role("button", name="Stop waiting").click()
+        self.assertEqual(unquote(page.title()), "CKM|1|pauseSettings|test/profile|1.2.3")
+        self.assertEqual(page.get_by_text("Waiting stopped", exact=True).count(), 0)
+        page.evaluate('ckModsResult(1,true,"")')
+        account.update(status="settings_polling_paused",version="1.2.4")
+        page.evaluate(update,model)
+        page.clock.fast_forward(8000)
+        self.assertTrue(page.get_by_text("Waiting stopped", exact=True).is_visible())
+        page.get_by_role("button", name="Retry").click()
+        self.assertEqual(unquote(page.title()), "CKM|2|refreshSettings|test/profile|1.2.4")
+        page.evaluate('ckModsResult(2,true,"")')
+        account.update(status="settings_waiting_account",version="1.2.5")
+        page.evaluate(update,model)
+        page.evaluate('ckModsReadResult(2,"test/profile","settings_waiting_account")')
+        page.clock.fast_forward(7100)
+        self.assertTrue(page.get_by_text("The game did not return the active account.").is_visible())
+        page.locator(".availability-details summary").click()
+        self.assertIn("ACCOUNT_ID_UNAVAILABLE", page.locator(".availability-details pre").inner_text())
+        account["status"] = "exception with private Steam ID and account path"
+        page.evaluate(update, model)
+        page.locator(".availability-details summary").click()
+        report = page.locator(".availability-details pre").inner_text()
+        self.assertIn("test 1.2.3", report)
+        self.assertIn("MOD_PROVIDER_ERROR", report)
+        self.assertNotIn("private", page.locator("#fields").inner_text())
+        page.get_by_role("button", name="Retry").click()
+        page.evaluate('ckModsResult(3,true,"")')
+        page.evaluate('ckModsReadResult(3,"test/profile","settings_provider_error")')
+        self.assertTrue(page.get_by_role("button", name="Retry").is_visible())
+        account.update(status="ready",version="1.2.4")
+        page.evaluate(update, model)
+        self.assertEqual(page.locator(".availability-notice").count(), 0)
+        self.assertEqual(page.get_by_label("Preference profile", exact=True).input_value(), "saved")
+
+    def test_held_draft_allows_saving_an_independent_group_and_hidden_debug_stays_hidden(self):
+        page = self.open_page("en")
+        world, profile = self.scoped_group("world"), self.scoped_group("profile")
+        model = dict(actions=[], context="game", initialMod="test", preferences=[profile,world])
+        update = "model => ckModsUpdate(model)"
+        page.evaluate(update, model)
+        page.get_by_label("Preference world", exact=True).fill("keep")
+        world["status"] = "settings_read_failed"
+        page.evaluate(update, model)
+        self.assertTrue(page.get_by_role("button", name="OK", exact=True).is_disabled())
+        page.get_by_label("Preference profile",exact=True).fill("apply")
+        page.get_by_role("button", name="OK",exact=True).click()
+        self.assertEqual(unquote(page.title()),"CKM|1|applyKeep||test/profile/text:1.2.3:apply")
+        page.evaluate('ckModsResult(1,true,"")')
+        world["fields"][0]["tags"] = "debug"
+        page.evaluate(update, model)
+        self.assertEqual(page.locator(".availability-notice").count(),0)
+        world["status"] = "ready"
+        world.update(version="1.2.5",scope=None)
+        profile["fields"][0]["value"] = "apply"
+        model["visibility"] = dict(debug=True)
+        page.evaluate(update, model)
+        self.assertEqual(page.get_by_label("Preference world", exact=True).input_value(),"keep")
+        self.assertTrue(page.get_by_role("button",name="OK",exact=True).is_disabled())
+        page.get_by_role("button",name="Keep my value · Preference world").click()
+        self.assertTrue(page.get_by_role("button",name="OK",exact=True).is_enabled())
+
+    def test_profile_conflict_buttons_send_explicit_choice_with_current_revision(self):
+        page = self.open_page()
+        profile = self.scoped_group("profile")
+        profile["status"] = "settings_replica_conflict"
+        model = dict(actions=[], initialMod="test", preferences=[profile])
+        update = "model => ckModsUpdate(model)"
+        page.evaluate(update, model)
+        self.assertEqual(page.get_by_label("Preference profile", exact=True).count(), 0)
+        page.get_by_role("button", name="Использовать игровые данные").click()
+        self.assertEqual(unquote(page.title()), "CKM|1|resolvePreference|test/profile|1.2.3/save")
+        profile["version"] = "1.2.4"
+        page.evaluate(update, model)
+        page.evaluate('ckModsResult(1, false, "conflict")')
+        page.get_by_role("button", name="Использовать локальную копию").click()
+        self.assertEqual(unquote(page.title()), "CKM|2|resolvePreference|test/profile|1.2.4/local")
+        profile["status"], profile["version"] = "ready", "1.2.5"
+        page.evaluate(update, model)
+        page.evaluate('ckModsResult(2, true, "ok")')
+        self.assertEqual(page.get_by_label("Preference profile", exact=True).input_value(), "saved")
+
+    def test_scoped_draft_does_not_automatically_adopt_a_new_revision_at_equal_value(self):
+        page = self.open_page()
+        world = self.scoped_group("world")
+        model = dict(actions=[], initialMod="test", preferences=[world])
+        update = "model => ckModsUpdate(model)"
+        page.evaluate(update, model)
+        control = page.get_by_label("Preference world", exact=True)
+        control.fill("pending edit")
+        world["version"] = "1.2.4"
+        page.evaluate(update, model)
+        self.assertEqual(control.input_value(), "pending edit")
+        keep = page.get_by_role("button", name="Оставить моё значение · Preference world")
+        self.assertTrue(keep.is_visible())
+        keep.click()
+        page.locator("#apply").click()
+        payload = unquote(page.title()).split("|", 4)[-1]
+        field, version, value = payload.split(":", 2)
+        self.assertEqual((field, version, unquote(value)), ("test/world/text", "1.2.4", "pending edit"))

@@ -1,0 +1,68 @@
+# Installing Caretaker Kit
+
+Caretaker Kit 1.0.0 targets The Last Caretaker, Steam Update 7 (build `27024100`), with UE4SS revision `527a483b`. Install UE4SS first, then use `CaretakerKit-1.0.0-player.zip`.
+
+1. Close the game and open The Last Caretaker's local files in Steam.
+2. Extract the player ZIP into the game directory, merging its `Voyage` folder with the existing one.
+3. Check that `enabled.txt` and `Scripts/main.lua` are under `Voyage/Binaries/Win64/ue4ss/Mods/CaretakerKit/`.
+4. Start the game and open **Mod Settings** from the title or pause menu. Kit provides quick actions and the layout editor. Installing a compatible mod adds its actions and settings.
+
+Kit follows the game's language. Choose **Caretaker Kit → Interface language** to override the game for Kit menus and messages. **Use game language** follows all 14 game cultures and falls back to English when the language is unavailable. Each mod supplies its own action names and setting labels.
+
+## Mod preferences
+
+If **Mod Settings** takes a few seconds to open, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
+
+Select a mod in **Mod Settings**. Hover over a field’s information icon or click it to read the author’s help. The reset arrow appears beside a value that differs from its default. Hover over the arrow to see the default. **OK** applies edits and **Revert** discards the pending edits in all sections.
+
+Enable **Debug** to see development tools or **Cheat** to see settings that grant a gameplay advantage. Both filters apply to all mods, and Kit remembers them the next time you open the game. Hiding a field preserves its saved value.
+
+Mods that supply translations can offer their own language picker. Choosing a language previews the translated form while preserving your other edits. From the pause menu, choosing a gameplay action resumes play and opens the mod’s window. When there are pending edits, choose whether to apply or discard them, or stay in settings.
+
+## Mod compatibility
+
+In **Mod Settings**, enable the **Debug** filter and open **Caretaker Kit → Compatibility**. Each detected SDK mod lists its version, embedded SDK version, Kit version, negotiated protocol and available features. A mod with no common protocol stays in standalone mode.
+
+**Client update available** means the mod author can update the embedded SDK. If Kit lacks a requested feature, the report asks the player to update Kit. SDK update notices appear only in this debug tab.
+
+Choose **Copy for author** and paste the report into a message. If the game browser cannot write to the clipboard, it selects the report so you can press **Ctrl+C** or use **Copy** from the context menu. The report includes mod details, versions, capabilities and the official SDK link when the build manifest supplies one.
+
+## Unavailable settings
+
+In **Mod Settings**, a world-only group asks you to load a save. While a group is waiting, **Stop waiting** pauses its background reads until you select **Retry**, even if you close and reopen the menu. This button is available for mods using SDK 0.13 or later. Other groups continue updating. After seven seconds you can retry or expand **Details for the mod author**. A read error offers these actions immediately. **Copy for author** copies the short report so you can send it yourself.
+
+Other settings remain editable. **OK** applies available edits and keeps the window open if some edits are still waiting for their group. If the group has a new revision when it returns, review the current value and choose **Keep my value** to confirm your edit. **Revert** discards pending edits.
+
+## Shortcuts
+
+Open **Options → Keybindings → Mod keybindings**. Under the mod's name, select the key field to the right of the action. Choose **Choose shortcut**, then press the key or chord. **Esc** cancels capture, **Clear** removes the binding, and **Reset** restores the author's default.
+
+In **Mod Settings**, open the same mod's **Shortcuts** tab. Click the current chord, enter a new one and choose **Confirm**. Both editors show the same binding. The mod author chooses which editors display it.
+
+## Quick actions
+
+In **Mod Settings → Caretaker Kit** select **Opening shortcut**, enter a key or chord and choose **Confirm**. You can clear the binding or restore F1. Kit checks for conflicts with the game and registered mods. At its default, Kit uses F1 and the game's duplicate NumPad 1 remains available. Rebinding frees F1 for the native macro. If the game later claims your Kit shortcut, choose another one.
+
+In **Quick-action layout**, choose **Wheel** or **List**. Press the opening shortcut once to open and again to close without invoking an action. Releasing the key leaves the menu open. Updates preserve your shortcut, sets, pages and assignments.
+
+On the wheel, point in a direction or use the right stick. Mouse selection can give priority to callout labels. In the list, hover over a row, use the arrows or D-pad, or move the right stick up and down. Arrows and the D-pad also work on the wheel. Click, Enter, A or a right-stick press confirms. Esc, B or a world change cancels. Click the wheel center to cancel. If the menu remains open after switching applications, press Esc.
+
+Change pages with the arrows by the counter, Page Up/Page Down, the mouse wheel or LB/RB. Wheel and list use the same page and slot order. Wheel slots run clockwise from the top.
+
+Enter a name and choose **Create set** for another layout. Use **Rename**, choose 4, 8 or 12 slots per page, or **Add page**. **OK** saves the selected set, pages, assignments and colors. The in-game view opens on its first page. New mod offers go into the original set, adding pages as it fills. To move across pages, select the action in the destination slot editor. Disabled mods keep their slots for when they return.
+
+For example, you can assign colors across eight pages of eight actions, choose **OK**, and find the same colors after a restart. Kit reads existing `wheel.ck` files when you update.
+
+## Profile and world settings
+
+A **Profile** group applies across worlds on the current Steam account. Edits are written locally immediately. The next game save includes a profile snapshot in the current world's slot.
+
+A **This world** group becomes available after loading. **Saved locally. Waiting for game save** means the edit survives an unsaved exit. Loading the same world stages it for the next native save. **Waiting for game save** alone means the mod stores this group only in the game's save. Leaving now restores the selected slot's previous value on next load.
+
+If the pending copy and the loaded data diverge, choose **Use game data** or **Use local copy**. Save a new world once before editing a mirrored world group so Kit can identify that world.
+
+Kit includes world data and a profile snapshot in normal game saves. Its local `.ck` files live in `Voyage/Saved`, outside `SaveGames`. On a fresh installation, loading a world containing a profile snapshot makes that snapshot available. Steam Cloud transfer remains unverified.
+
+To update, close the game and extract the new player ZIP over the previous installation. The Kit directory stores shortcuts in `bindings.ck` and the layout in `wheel.ck`. To uninstall, close the game and remove the CaretakerKit folder from Mods. Keep copies of these files if you want to restore those settings later.
+
+The symbols beside the global Debug and Cheats filters also identify tagged fields. The bottom of a mod’s settings lists hidden fields by the filters that hide them. Authors can keep a tagged field visible with either filter off.

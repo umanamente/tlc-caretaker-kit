@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Caretaker Kit · Mod Settings</title>
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="../../../src/CaretakerKit/UI/localization.js"></script>
+  <script defer src="catalog.js"></script>
+  <script defer src="shortcut.js"></script>
+  <script defer src="settings.js"></script>
+</head>
+<body>
+  <main class="desk">
+    <div class="window" id="settings">
+      <header class="topbar">
+        <div class="brand"><canvas data-icon="waves" width="88" height="88" aria-hidden="true"></canvas><strong>Caretaker Kit</strong></div>
+        <span class="window-title">Mod Settings</span>
+        <button class="close" id="close" aria-label="Close settings" title="Close settings">×</button>
+      </header>
+      <div class="workspace">
+        <nav class="sidebar" aria-labelledby="mods-title">
+          <h2 id="mods-title">Mods</h2>
+          <div id="mods"></div>
+        </nav>
+        <section class="page" aria-labelledby="mod-title">
+          <div class="page-heading">
+            <h1 id="mod-title">PaintManager</h1>
+            <nav id="sections" aria-label="Settings sections"></nav>
+          </div>
+          <div class="scroll" id="fields" aria-label="Settings"></div>
+          <footer class="footer">
+            <button class="reset-page" id="defaults" title="Restore defaults in this section"><span aria-hidden="true">↶</span> Reset section</button>
+            <span id="state" role="status"></span>
+            <button class="button" id="cancel">Cancel</button>
+            <button class="button primary" id="apply">Apply</button>
+          </footer>
+        </section>
+      </div>
+    </div>
+    <button class="button launcher" id="open" hidden>Open mod settings</button>
+    <dialog class="message-dialog" id="message" aria-labelledby="message-title">
+      <h2 id="message-title"></h2>
+      <div class="message-body"></div>
+      <div class="dialog-actions"></div>
+    </dialog>
+  </main>
+</body>
+</html>

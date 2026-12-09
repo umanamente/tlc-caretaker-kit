@@ -1,0 +1,133 @@
+name: CI and release
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Release operation
+        type: choice
+        options: [bootstrap, resume]
+        required: true
+      tag:
+        description: Existing host tag for resume
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_dispatch' || inputs.operation != 'resume'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12.13'
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Check squash commit classification
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python tools/release.py check-pr "$BASE_SHA" "$HEAD_SHA"
+      - name: Test and build the three package layouts
+        run: |
+          python -m unittest discover -s tests
+          python tools/build.py
+          python tools/build.py --player
+          python tools/build.py --sdk
+
+  release:
+    needs: check
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && github.ref_type == 'branch' &&
+      github.ref_name == github.event.repository.default_branch &&
+      (needs.check.result == 'success' || (needs.check.result == 'skipped' && inputs.operation == 'resume'))
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: caretaker-kit-stable-releases
+      cancel-in-progress: false
+    env:
+      RELEASE_BRANCH: ${{ github.event.repository.default_branch }}
+      OPERATION: ${{ inputs.operation }}
+      RESUME_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12.13'
+      - id: select
+        name: Select tested commit or existing host tag
+        run: |
+          if [[ "$OPERATION" == resume ]]; then
+            [[ "$RESUME_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+            git merge-base --is-ancestor "refs/tags/$RESUME_TAG^{commit}" "origin/$RELEASE_BRANCH"
+            git switch --detach "refs/tags/$RESUME_TAG"
+            echo "resume=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/$RELEASE_BRANCH")" ]]; then
+            echo "prepare=true" >> "$GITHUB_OUTPUT"
+          fi
+      - id: plan
+        name: Calculate versions and stamp the release
+        if: steps.select.outputs.prepare == 'true'
+        run: |
+          args=()
+          if [[ "$OPERATION" == bootstrap ]]; then args+=(--bootstrap); fi
+          python tools/release.py prepare --repository "$GITHUB_REPOSITORY" "${args[@]}"
+      - name: Test stamped source and verify both release archives
+        if: steps.plan.outputs.tag || steps.select.outputs.resume
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m unittest discover -s tests
+          if [[ -n "$NEW_TAG" ]]; then
+            python tools/release.py package --record
+          else
+            python tools/release.py package
+          fi
+      - name: Push the release commit and its tags together
+        if: steps.plan.outputs.tag
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          SDK_TAG: ${{ steps.plan.outputs.sdk_tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -u -- project.json CHANGELOG.md README.md docs/players/installation.md docs/developers sdk src/CaretakerKit/Scripts/main.lua
+          git add -- release-checksums.txt
+          git commit -m "chore(release): $TAG"
+          git tag "$TAG"
+          refs=("HEAD:refs/heads/$RELEASE_BRANCH" "refs/tags/$TAG")
+          if [[ -n "$SDK_TAG" ]]; then
+            git tag "$SDK_TAG"
+            refs+=("refs/tags/$SDK_TAG")
+          fi
+          git push --atomic origin "${refs[@]}"
+      - name: Publish verified assets
+        if: steps.plan.outputs.tag || steps.select.outputs.resume
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/release.py publish
