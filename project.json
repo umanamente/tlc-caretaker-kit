@@ -2,6 +2,9 @@
   "hostVersion": "1.0.0",
   "clientVersion": "1.0.0",
   "recommendedClient": "1.0.0",
-  "sdkUrl": null,
-  "testTarget": { "steamBuild": 27024100, "ue4ssCommit": "527a483b" }
+  "sdkUrl": "https://github.com/umanamente/tlc-caretaker-kit/releases/download/v1.0.0/CaretakerKit-SDK-1.0.0.zip",
+  "testTarget": {
+    "steamBuild": 27024100,
+    "ue4ssCommit": "527a483b"
+  }
 }

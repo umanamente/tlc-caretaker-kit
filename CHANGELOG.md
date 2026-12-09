@@ -1,3 +1,12 @@
 # Caretaker Kit changelog
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
+
+## 1.0.0
+
+- prepare Caretaker Kit and SDK 1.0.0
+- publish only the player archive to Nexus Mods
+- add a copyable prompt for mod integration
+- generate host and SDK changelogs from commits
+- use the tested Python build on Windows
+- Bundled SDK: updated to 1.0.0.

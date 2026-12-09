@@ -1,3 +1,11 @@
 # Caretaker Kit SDK changelog
 
 GitHub Actions generates SDK entries from commits. Each released SDK archive contains the changelog for its version.
+
+## 1.0.0
+
+- prepare Caretaker Kit and SDK 1.0.0
+- publish only the player archive to Nexus Mods
+- add a copyable prompt for mod integration
+- replace historical reports with maintainer guidance
+- generate host and SDK changelogs from commits
