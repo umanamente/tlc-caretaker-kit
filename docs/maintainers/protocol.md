@@ -20,7 +20,7 @@ The target UE4SS configuration uses `LoopInGameThreadWithDelay` with `EngineTick
 
 The client registers the author's physical shortcut at load. For overrides, peers negotiate `bindings.1.controllerKeys`. The client reads new key edges through `PlayerController` on the game thread and uses the same `press` queue. Restoring the original chord reactivates its UE4SS handler. Overrides belong to the Kit installation.
 
-Additive fields keep the format. New capabilities negotiate independently. Changing an existing call's meaning requires a new major version. The prototype publishes protocol 1. Version tests originally used fixtures and later added archived implementations.
+Additive fields keep the format. New capabilities negotiate independently. Changing an existing call's meaning requires a new major version. The host publishes protocol 1.
 
 `settings.2.fields` adds typed choice lists, editor metadata and help to the existing preference snapshots. Large choice lists use 48 options per record at `preferences/<mod>/<group>/<field>/<page>`. The host checks owner, group generation, text revision and expected count before exposing the group. A language preview uses the settings command queue and a separate `preview/` namespace. Every projection carries its session and sequence. Previewing reads the catalogs without calling storage adapters or listeners.
 
@@ -46,7 +46,7 @@ For the first mirrored edit in a world without an ID, Kit checks the native load
 
 Format 1 keys groups by `<modId>/<groupId>` and stores revision ID, parent revision and group JSON. A pending local world edit also records its base revision. On load, Kit checks its lineage against the native slot before replay. Save start captures both scope strings. Successful completion confirms that specific snapshot and clears its pending marker. The local profile applies across worlds on the same account. A save snapshot restores a missing profile on a fresh install. Divergent mirrored replicas require an explicit choice.
 
-Steam Auto-Cloud matches `*.sav` in the account directory. Actual transfer of Kit settings through Steam remains unverified and outside first-release acceptance. [Test record](testing.md)
+The native save carries the profile snapshot and world data. The Kit mirror lives outside `SaveGames`. [Profile and world settings](../players/installation.md#profile-and-world-settings)
 
 With `ui.1.modIcons`, a mod declares `iconPreset` or `iconRevision`. Presets use a catalog ID. For a file, the SDK publishes `mod-icon/<modId>` with owner, revision and image URL. The host checks owner and revision. Source files are limited to 8 KiB. Each mod transfers its image once and the UI renders it in an `img` element.
 

@@ -37,13 +37,13 @@ class KitLocalizationTests(unittest.TestCase):
         catalogs = {p.stem:dict(lua.execute(p.read_text(encoding="utf-8")).items()) for p in data.glob("*.lua")}
         self.assertCountEqual(catalogs, set(languages) - {"en"})
         keys = set(catalogs["ru"])
-        for template in (ROOT / "docs/prototypes/mod-settings/index.html", root / "UI/wheel.html"):
+        for template in (ROOT / "tools/prototypes/mod-settings/index.html", root / "UI/wheel.html"):
             shell = ShellLabels()
             shell.feed(template.read_text(encoding="utf-8"))
             self.assertFalse(shell.labels - keys - {"Caretaker Kit", "PaintManager"}, str(template))
         calls = re.compile(r'''(?:ckText|Locale\.text)\(\s*(["'])([^"'\n]+)\1''')
         for path in [*root.rglob("*.js"), *root.rglob("*.html"), *root.rglob("*.lua"),
-                     ROOT / "docs/prototypes/mod-settings/shortcut.js"]:
+                     ROOT / "tools/prototypes/mod-settings/shortcut.js"]:
             if data not in path.parents:
                 self.assertFalse({key for _, key in calls.findall(path.read_text("utf-8"))} - keys, str(path))
         for language, catalog in catalogs.items():

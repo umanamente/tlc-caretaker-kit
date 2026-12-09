@@ -6,11 +6,11 @@ Caretaker Kit is an optional framework for The Last Caretaker Lua mods. Authors 
 
 **Mod authors** — download `CaretakerKit-SDK-1.0.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest) for the Lua modules, licensed examples and offline guides. Every release includes the SDK. [Quick start](docs/developers/quick-start.md) · [API reference](docs/developers/api.md) · [Working examples](docs/developers/examples.md) · [Developer index](docs/developers/README.md)
 
-Update 7 checks confirmed local saving and restoration of profile and world settings. Steam Cloud transfer remains unverified. [Test record](docs/maintainers/testing.md)
+For profile and world settings, see [how saving and restoration work](docs/players/installation.md#profile-and-world-settings).
 
 Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. To open a mod window from **Esc → Mod Settings**, select its command and return to your character.
 
-Enable **Debug** to see **Caretaker Kit → Compatibility**. This tab shows versions, negotiated features and the reason for any limitation for each detected mod. You can copy the report for its author. [Update 7 checks](docs/maintainers/testing.md#sdk-compatibility-diagnostics)
+Enable **Debug** to see **Caretaker Kit → Compatibility**. This tab shows versions, negotiated features and the reason for any limitation for each detected mod. You can copy the report for its author. [Compatibility guide](docs/players/installation.md#mod-compatibility)
 
 ## Using an AI coding agent?
 
@@ -57,4 +57,4 @@ In **Options → Keybindings → Mod keybindings**, select the key field to the 
 3. Return to your character. Press `Ctrl+Shift+F6` for Alpha and `Ctrl+Shift+F7` for Beta. Each press should increase that action's `invocation` count in `ue4ss/UE4SS.log` by one. The `source` and `route` fields identify the trigger and delivery route. Demo actions only write to the log.
 4. To uninstall the examples, close the game and remove the installed demo directories. The player guide describes how to keep your layout when removing Kit.
 
-See the [test matrix](docs/maintainers/testing.md) for results and in-game scenarios, the [author guide](docs/developers/README.md) for the public API and the [maintainer guide](docs/maintainers/README.md) for the build and architecture.
+See the [author guide](docs/developers/README.md) for the public API and the [maintainer guide](docs/maintainers/README.md) for the build, architecture and in-game checks.

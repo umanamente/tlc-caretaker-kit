@@ -93,7 +93,7 @@ def host_payload(manifest=None):
         path = ROOT / "src/CaretakerKit/UI" / name
         files[f"Mods/CaretakerKit/UI/{name}"] = path.read_bytes()
     # Reuse the reviewed prototype markup and stylesheet in the installed window.
-    prototype = ROOT / "docs/prototypes/mod-settings"
+    prototype = ROOT / "tools/prototypes/mod-settings"
     for source, name in (("index.html", "mods.html"), ("settings.css", "mods.css"),
                          ("shortcut.js", "shortcut.js")):
         content = (prototype / source).read_bytes()

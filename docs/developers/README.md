@@ -126,7 +126,7 @@ For an existing store, pass a table with two synchronous methods in `storage`. `
 
 ### Steam profile and world saves
 
-The game checks cover local saves and restoration from copied `.sav` files. Steam Cloud transfer remains unverified. Negotiating `settings/1/scoped` means the host supports profile and world storage.
+Loading a copied native save can restore its embedded settings. Steam Cloud transfer remains unverified. Negotiating `settings/1/scoped` means the host supports profile and world storage.
 
 SDK 0.10.0 and host 0.12.1 support `settings/1/scoped`. Set `save` or `mirrored` and one scope for the whole group. Declare separate groups for account-wide and world-specific values.
 

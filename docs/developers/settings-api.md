@@ -56,7 +56,7 @@ update(prefs)
 | Default / `local` | Per-user, per-mod and per-group JSON under `%LOCALAPPDATA%`. IDs are encoded in the filename. Preserves unknown scalar keys and uses a backup for a missing primary. A malformed primary surfaces an error. |
 | Custom `{read,apply}` or `client.settingsFile` | The mod chooses lifetime, path and format. Local declarations and writes work standalone. |
 | `save` with `profile` / `world` | Profile writes update the local profile then stage a snapshot in the current world when available. World writes stage data for the next native save. |
-| `mirrored` with `profile` / `world` | Local acknowledgement can precede the next native save. A mirrored world needs an identifiable saved slot. Handle replica conflicts explicitly. Group data is limited to 8 KiB, profile and world aggregates to 32 KiB each including metadata. Local save/restore has been tested. Steam Cloud transfer remains unverified. |
+| `mirrored` with `profile` / `world` | Local acknowledgement can precede the next native save. A mirrored world needs an identifiable saved slot. Handle replica conflicts explicitly. Group data is limited to 8 KiB, profile and world aggregates to 32 KiB each including metadata. Steam Cloud transfer remains unverified. |
 
 A scoped group may report `settings_loading` during map changes, `settings_storage_unavailable` with an older host, or `settings_world_anchor` in an unsaved new world. On a deferred write, distinguish acceptance, local persistence and confirmation in a native save. [Scope, conflict and restoration scenarios](README.md#steam-profile-and-world-saves)
 

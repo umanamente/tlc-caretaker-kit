@@ -37,7 +37,3 @@ end
 local result, reason = group:apply({ enabled = false }, nil, finished)
 if result ~= "pending" then finished(result, reason) end
 ```
-
-## Published mod integrations
-
-The bundled examples above are available with the first framework release. This section will link to the public repositories and versioned source files of released mods that use the SDK.
