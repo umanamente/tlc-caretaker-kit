@@ -2,6 +2,10 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## Unreleased
+
+- add the Caretaker Kit README banner
+
 ## 1.1.0
 
 - show other mods' hotkey conflicts and fix the double cursor
