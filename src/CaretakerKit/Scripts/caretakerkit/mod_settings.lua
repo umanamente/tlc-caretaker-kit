@@ -2,6 +2,10 @@ local Locale = require("caretakerkit.locale")
 local Settings = {}
 Settings.__index = Settings
 local Compatibility = require("caretakerkit.compatibility")
+local Hotkeys = require("caretakerkit.external_hotkeys")
+local Conflicts = require("caretakerkit.hotkey_conflicts")
+local HotkeyContext = require("caretakerkit.hotkey_context")
+local KeyInput = require("caretakerkit.key_input")
 
 local source = debug.getinfo(1, "S").source:gsub("\\", "/")
 local ui = source:match("^@(.*)/Scripts/caretakerkit/mod_settings%.lua$")
@@ -44,6 +48,9 @@ local function html()
             return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">'
                 .. '<style>' .. asset("mods.css") .. '\n' .. asset("game_input.css")
                 .. '\nbody { background:transparent } .desk { background:#061b22aa }'
+                -- Default selects the game's software cursor. Other CEF shapes can also
+                -- show a Windows cursor, while "none" hides the game's cursor as well.
+                .. '\nhtml,html * { cursor:default !important }'
                 .. '\n.mod-icon { display:block; color:var(--aqua) }'
                 .. '\n.mod-icon-slot { --icon-size:26px; display:block; position:relative; width:var(--icon-size); height:var(--icon-size); flex:0 0 var(--icon-size); overflow:hidden }'
                 .. '\n.mod-icon-slot:empty::before { content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);'
@@ -306,6 +313,49 @@ function Settings:complete(menu, state, seq, ok, message)
         .. "," .. str(message) .. ")")
 end
 
+function Settings:sendHotkeys(service)
+    local snapshot=Hotkeys.snapshot
+    if self.hotkeySnapshot == snapshot and self.hotkeyRunning == Hotkeys.running
+            and self.hotkeyRevision == service.modelRevision then return end
+    self.hotkeyRevision = service.modelRevision
+    self.hotkeySnapshot,self.hotkeyRunning=snapshot,Hotkeys.running
+    local visible, groups, warnings = {}, {}, {}
+    for _,group in ipairs(snapshot and snapshot.mods or {}) do
+        local rows = {}
+        for _,r in ipairs(group.rows) do
+            if not (r.fallbackId and service.clients[r.fallbackId:lower()]) then
+                rows[#rows+1] = r
+            end
+        end
+        if #rows>0 then visible[#visible+1] = {name=group.name, rows=rows, clientIds=group.clientIds} end
+    end
+    local matches = Conflicts.index(visible, service, self.nativeHotkeys, self.openHotkeyWindows)
+    local seen, count = {}, 0
+    for _, group in ipairs(visible) do
+        local rows = {}
+        for _, row in ipairs(group.rows) do
+            local peers, key, warning = matches(group.name, row)
+            local owners = {}
+            for _, peer in ipairs(peers) do
+                local labels = {}
+                for label in pairs(peer.labels) do labels[#labels+1] = str(label) end
+                table.sort(labels)
+                owners[#owners+1] = "["..str(peer.name)..",["..table.concat(labels,",").."],"..str(peer.status).."]"
+            end
+            if warning and not seen[key] then
+                seen[key], count = true, count + 1
+            end
+            rows[#rows+1] = "["..str(row.key)..","..str(row.label)..","..str(row.file)..","..row.line..
+                ",["..table.concat(owners,",").."]]"
+        end
+        groups[#groups+1] = "["..str(group.name)..",["..table.concat(rows,",").."]]"
+    end
+    for _,warning in ipairs(snapshot and snapshot.warnings or {}) do warnings[#warnings+1]=str(warning) end
+    self.browser:ExecuteJavascript("window.ckExternalHotkeys(["..table.concat(groups,",").."],["..
+        table.concat(warnings,",").."],"..tostring(Hotkeys.running==true)..","..count..","..
+        tostring(self.nativeHotkeys ~= nil)..")")
+end
+
 local errors = {
     binding_conflict = "A mod action already uses this shortcut.",
     native_binding_conflict = "The game already uses this shortcut.",
@@ -442,7 +492,15 @@ end
 
 function Settings:command(menu, state, seq, name, id, value)
     local service = menu.service
-    if name == "close" then
+    if name == "hotkeys" then
+        self.wantsHotkeys=true
+        self.hotkeyRunning=nil
+        self.nativeHotkeys = KeyInput.profileBindings(state.pc)
+        self.openHotkeyWindows = HotkeyContext.openWindows()
+        Hotkeys.request(ui:match("^(.*)/[^/]+$"),id=="refresh")
+        self:sendHotkeys(service)
+        self:complete(menu,state,seq,true,"")
+    elseif name == "close" then
         menu:_close(state, true)
     elseif name == "refreshSettings" or name == "pauseSettings" then
         local function result(code)
@@ -532,7 +590,7 @@ function Settings:command(menu, state, seq, name, id, value)
     elseif name == "quickkey" then
         local chord
         if value ~= "@default" then chord = value end
-        local ok, reason = service:assignOpening(chord, require("caretakerkit.key_input").nativeKeys(state.pc))
+        local ok, reason = service:assignOpening(chord, KeyInput.nativeKeys(state.pc))
         menu.log("quick menu shortcut " .. (chord or "default") .. " " .. (ok and "saved" or tostring(reason)))
         self:complete(menu, state, seq, ok, ok and Locale.text("Opening shortcut saved.") or (errorMessage(reason)))
     elseif name == "shortcut" then
@@ -586,6 +644,7 @@ function Settings:pump(menu, state)
     end
     local title = browserTitle(self.browser)
     if self.serviceRevision ~= menu.service.modelRevision then self:update(menu, state) end
+    if self.wantsHotkeys then self:sendHotkeys(menu.service) end
     if self.applying then self:applyNext(menu, state); return end
     if title:find("|part|", 1, true) then self:receivePart(menu, state, title); return end
     local seq, name, id, value = title:match("^CKM|(%d+)|(%a+)|([^|]*)|([^|]*)$")

@@ -10,6 +10,16 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 
 .field-filters { margin-top:20px; border-top:1px solid var(--line); padding-top:10px; display:flex; flex-wrap:wrap; gap:6px 12px }
 .field-filters .hint { flex-basis:100% }
+.external-hotkey { padding:7px 10px; border-bottom:1px solid var(--line) }
+.external-hotkey summary { color:var(--ink) }
+.external-hotkey code { display:block; padding:5px 16px; color:var(--muted); overflow-wrap:anywhere; user-select:text }
+.hotkey-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
+.hotkey-toolbar .hint { margin:0 }
+.hotkey-filter { display:inline-flex; align-items:center; gap:4px; color:var(--muted) }
+.hotkey-filter input { accent-color:var(--aqua) }
+.hotkey-conflict kbd { color:#ffcb7d; background:#392e22; border-color:#9a7744 }
+.hotkey-peer { display:block; margin:4px 0 0 16px; color:#ffcb7d; font-size:.9em; overflow-wrap:anywhere }
+.hotkey-note { color:var(--muted) }
 .field-filters label { display:flex; align-items:center; gap:4px }
 .field-filters input { accent-color:var(--aqua) }
 .preference-row .row-title { display:inline }

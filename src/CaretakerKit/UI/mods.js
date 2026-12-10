@@ -119,6 +119,82 @@
     if (page === name) node.setAttribute("aria-current", "page");
     return node;
   }
+  let hotkeyGroups = [], hotkeyWarnings = [], scanningHotkeys = false;
+  let conflictCount = 0, gameBindingsAvailable = true, showAllMatches = false;
+  window.ckExternalHotkeys = (groups, warnings, scanning, count, hasGameBindings) => {
+    hotkeyGroups = groups;
+    hotkeyWarnings = warnings;
+    scanningHotkeys = scanning;
+    conflictCount = count;
+    gameBindingsAvailable = hasGameBindings;
+    if (page === "external") render();
+  };
+  function externalHotkeys(host, expanded) {
+    const refresh = button(ckText("Refresh"),"button","refresh-hotkeys",() => send("hotkeys","refresh"));
+    refresh.disabled = Boolean(pending) || scanningHotkeys;
+    const toolbar = element("div","hotkey-toolbar");
+    toolbar.append(refresh);
+    const filter = element("label","hotkey-filter");
+    const check = element("input");
+    check.type = "checkbox";
+    check.id = "show-all-hotkey-matches";
+    check.checked = showAllMatches;
+    check.onchange = () => { showAllMatches = check.checked; render(); };
+    filter.append(check, document.createTextNode(ckText("Show all matches")));
+    toolbar.append(filter);
+    if (hotkeyGroups.length || !scanningHotkeys) {
+      const count = element("span","hint",ckText("Conflicting shortcuts — {0}", conflictCount));
+      count.setAttribute("role","status");
+      toolbar.append(count);
+    }
+    host.append(toolbar);
+    if (scanningHotkeys) host.append(element("p","hint",ckText("Working…")));
+    if (!gameBindingsAvailable) host.append(element("p","hint",ckText("Game bindings unavailable. Refresh to check again.")));
+    if (hotkeyWarnings.length) {
+      const report = element("details","availability-details");
+      report.append(element("summary","",ckText("Incomplete scan")),element("pre","",hotkeyWarnings.join("\n")));
+      host.append(report);
+    }
+    if (!scanningHotkeys && !hotkeyGroups.length && !hotkeyWarnings.length) host.append(element("p","hint",ckText("No external hotkeys found.")));
+    for (const [name, rows] of hotkeyGroups) {
+      let computed;
+      host.append(element("h3","preference-heading",name));
+      for (const [key, label, file, line, peers] of rows) {
+        const item = element("details","external-hotkey");
+        item.dataset.source = JSON.stringify([name, file, line, key]);
+        item.open = expanded.has(item.dataset.source);
+        const summary = element("summary");
+        summary.append(element("kbd","",key || ckText("Computed key")));
+        if (label) summary.append(document.createTextNode(" · " + ckText(label)));
+        for (const [owner, actions, status] of peers) {
+          const warning = status === "warn";
+          if (!warning && !showAllMatches) continue;
+          let caption;
+          if (warning) {
+            item.classList.add("hotkey-conflict");
+            caption = owner === null ? ckText("Conflicts with the game") : ckText("Conflicts with {0}", owner);
+          } else {
+            const possible = status === "both" || status === "unknown";
+            caption = (possible ? ckText("Possible match") : ckText("Expected match")) + " · " + (owner ?? ckText("Game"));
+          }
+          if (actions.length) caption += " — " + actions.join(", ");
+          if (!warning) {
+            const reasons = {both:"If both windows are open", unknown:"Context could not be verified",
+              window:"Only while the window accepts input", separate:"Different input contexts"};
+            caption += " (" + ckText(reasons[status]) + ")";
+          }
+          summary.append(element("span",warning ? "hotkey-peer" : "hotkey-peer hotkey-note",caption));
+        }
+        item.append(summary,element("code","",file + ":" + line));
+        if (!key && !computed) {
+          computed = element("details","availability-details");
+          computed.append(element("summary","",ckText("Computed key")));
+          host.append(computed);
+        }
+        (key ? host : computed).append(item);
+      }
+    }
+  }
   function row(host, title, ctrl, hint, picture) {
     const box = element("div","row");
     const description = element("div");
@@ -723,6 +799,11 @@
       return node;
     }));
     sections.replaceChildren(section("settings",mod.settings));
+    if (mod.id === kit.id) {
+      const tab = section("external",ckText("Other mods’ hotkeys"));
+      tab.append(fieldTag("debug"));
+      sections.append(tab);
+    }
     if (showCompatibilityTab) {
       const tab = section("compatibility", ckText("Compatibility"));
       const mark = fieldTag("debug");
@@ -732,6 +813,7 @@
       sections.append(tab);
     }
     if (keys.length) sections.append(section("keys",ckText("Shortcuts")));
+    const expanded = new Set(Array.from(host.querySelectorAll(".external-hotkey[open]"), item => item.dataset.source));
     host.replaceChildren();
     const tags = new Set(["debug","cheat",...data.preferences.flatMap(g => g.fields.flatMap(fieldTags)),...data.actions.flatMap(fieldTags)]);
     let filters=byId("field-filters");
@@ -745,7 +827,8 @@
       icon.setAttribute("aria-hidden","true");
       caption.append(check,icon,document.createTextNode(tagLabel(tag)));filters.append(caption);
     }
-    if (page === "compatibility") showCompatibility(host);
+    if (page === "external" && mod.id === kit.id) externalHotkeys(host, expanded);
+    else if (page === "compatibility") showCompatibility(host);
     else if (mod.id === kit.id) wheel(host);
     else if (page === "settings") {
       const groups = preview?.groups ?? data.preferences.filter(group => group.mod === mod.id);
@@ -786,6 +869,7 @@
   function select(id, nextPage) {
     if (pending || id === modId && nextPage === page) return;
     modId = id; page = nextPage;
+    if (nextPage === "external") send("hotkeys");
     render();
   }
   function close() {

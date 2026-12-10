@@ -62,6 +62,40 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.locator("#mod-other").click()
         self.assertEqual(counters.all_text_contents(),["⚒Отладка 1"])
 
+    def test_external_conflict_labels_visible_with_debug_off_and_on(self):
+        page = self.open_page("ru")
+        model = dict(actions=[], preferences=[], compatibility=[], visibility={})
+        page.evaluate("m => ckModsUpdate(m)", model)
+        tab = page.locator("#section-external")
+        self.assertEqual(tab.locator(".field-tag").get_attribute("aria-label"), "Отладка")
+        tab.click()
+        groups = [["HumanBuilder", [["F9", "Open window", "Scripts/main.lua", 399,
+                                    [["OrganizedCaretaker", ["Открыть меню мода"], "warn"]]]]],
+                  ["OrganizedCaretaker", [["E", None, "Config.ini", 5, [[None, ["Interact"], "warn"]]],
+                                          ["Escape", None, "Scripts/ui.lua", 8, [[None, ["Back"], "window"],
+                                           ["HumanBuilder", [], "both"], ["Other", [], "unknown"]]],
+                                          ["Shift+E", None, "Config.ini", 15, []]]]]
+        page.evaluate("g => { ckExternalHotkeys(g, [], false, 2, true); ckModsResult(1, true, '') }", groups)
+        self.assertEqual(page.locator(".hotkey-conflict kbd").all_text_contents(), ["F9", "E"])
+        self.assertEqual(page.locator(".hotkey-peer").all_inner_texts(),
+                         ["Конфликт с OrganizedCaretaker — Открыть меню мода", "Конфликт с игрой — Interact"])
+        self.assertEqual(page.locator(".hotkey-toolbar [role=status]").inner_text(), "Сочетаний с конфликтами — 2")
+        toggle = page.get_by_label("Показать все совпадения")
+        toggle.check()
+        self.assertEqual(page.locator(".hotkey-note").count(), 3)
+        self.assertIn("если открыты оба окна", page.locator(".hotkey-note").nth(1).inner_text())
+        self.assertEqual(page.locator(".hotkey-conflict kbd").all_text_contents(), ["F9", "E"])
+        page.evaluate("g => ckExternalHotkeys(g, [], false, 2, true)", groups)
+        self.assertTrue(toggle.is_checked())
+        toggle.uncheck()
+        self.assertEqual(page.locator(".hotkey-note").count(), 0)
+        page.locator(".hotkey-conflict summary").first.click()
+        page.evaluate("m => ckModsUpdate(m)", dict(model, visibility={"debug": True}))
+        self.assertTrue(tab.is_visible())
+        self.assertEqual(page.locator(".external-hotkey[open] code").inner_text(), "Scripts/main.lua:399")
+        page.evaluate("() => ckExternalHotkeys([], [], false, 0, false)")
+        self.assertTrue(page.get_by_text("Привязки игры недоступны.", exact=False).is_visible())
+
     def test_reset_slot_slider_stops_and_language_preview_keep_drafts(self):
         page = self.open_page("en")
         for name in ("mods.css", "game_input.css"):

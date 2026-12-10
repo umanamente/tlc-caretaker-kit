@@ -62,6 +62,37 @@ function KeyInput.nativeKeys(pc, only)
     return keys
 end
 
+-- The same player profile backs the game's Controls menu, including secondary
+-- slots and contexts (such as vehicles) that are inactive in the title screen.
+function KeyInput.profileBindings(pc)
+    local ok, bindings = pcall(function()
+        if not pc or not pc:IsValid() then return end
+        local library = StaticFindObject("/Script/Engine.Default__SubsystemBlueprintLibrary")
+        local class = StaticFindObject("/Script/EnhancedInput.EnhancedInputLocalPlayerSubsystem")
+        local subsystem = library:GetLocalPlayerSubSystemFromPlayerController(pc, class)
+        if not subsystem:IsValid() then return end
+        local settings = subsystem:GetUserSettings()
+        if not settings:IsValid() then return end
+        local profile = settings:GetActiveKeyProfile()
+        if not profile:IsValid() then return end
+        local rows = {}
+        profile.PlayerMappedKeys:ForEach(function(id, row)
+            -- UE4SS TMap supplies a key and value. TSet supplies just the value.
+            row:get().Mappings:ForEach(function(entry)
+                local binding = entry:get()
+                local key = binding.CurrentKey.KeyName:ToString()
+                if key ~= "None" and key ~= "" then
+                    local label = binding.DisplayName:ToString()
+                    local mapping = id:get():ToString()
+                    rows[#rows+1] = {key=key, mapping=mapping, label=label ~= "" and label or mapping}
+                end
+            end)
+        end)
+        if #rows > 0 then return rows end
+    end)
+    if ok then return bindings end
+end
+
 -- UE4SS multicast delegates accept UObject/UFunction pairs. A separate, owned
 -- selector receives the chord with no bindings of its own. Its setter is called
 -- synchronously and never touches an Enhanced Input profile or the visible selector.
