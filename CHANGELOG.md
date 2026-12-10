@@ -2,6 +2,11 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## 1.1.0
+
+- show other mods' hotkey conflicts and fix the double cursor
+- Bundled SDK: unchanged at 1.0.0.
+
 ## 1.0.0
 
 - prepare Caretaker Kit and SDK 1.0.0

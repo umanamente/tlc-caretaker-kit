@@ -1,8 +1,8 @@
-# Caretaker Kit 1.0.0
+# Caretaker Kit 1.1.0
 
 Caretaker Kit is an optional framework for The Last Caretaker Lua mods. Authors can expose existing actions, shortcuts and settings through one private SDK. Players can use a compatible mod standalone and install Kit to get the shared settings screen and quick wheel. This version targets Steam Update 7 (build `27024100`) with UE4SS `527a483b`.
 
-**Players** — unpack `CaretakerKit-1.0.0-player.zip` into the game root. [Installation and controls](docs/players/installation.md)
+**Players** — unpack `CaretakerKit-1.1.0-player.zip` into the game root. [Installation and controls](docs/players/installation.md)
 
 **Mod authors** — download `CaretakerKit-SDK-1.0.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest) for the Lua modules, licensed examples and offline guides. Every release includes the SDK. [Quick start](docs/developers/quick-start.md) · [API reference](docs/developers/api.md) · [Working examples](docs/developers/examples.md) · [Developer index](docs/developers/README.md)
 
