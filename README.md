@@ -1,5 +1,7 @@
 # Caretaker Kit 1.1.0
 
+![Caretaker Kit Mod Framework banner with an offshore platform](docs/assets/readme-banner.png)
+
 Caretaker Kit is an optional framework for The Last Caretaker Lua mods. Authors can expose existing actions, shortcuts and settings through one private SDK. Players can use a compatible mod standalone and install Kit to get the shared settings screen and quick wheel. This version targets Steam Update 7 (build `27024100`) with UE4SS `527a483b`.
 
 **Players** — unpack `CaretakerKit-1.1.0-player.zip` into the game root. [Installation and controls](docs/players/installation.md)

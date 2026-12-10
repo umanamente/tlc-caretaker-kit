@@ -167,6 +167,8 @@ def payload():
     files = sdk_payload(manifest)
     files.update(host)
     files["README.md"] = (ROOT / "README.md").read_bytes()
+    banner = "docs/assets/readme-banner.png"
+    files[banner] = (ROOT / banner).read_bytes()
     files["AGENTS.md"] = (ROOT / "AGENTS.md").read_bytes()
     files["project.json"] = (ROOT / "project.json").read_bytes()
     for path in sorted((ROOT / "docs").rglob("*.md")):

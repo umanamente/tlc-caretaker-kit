@@ -192,13 +192,14 @@ class DeveloperExamplesTest(unittest.TestCase):
         for source in guides:
             for layout in ("source", "prototype", "sdk"):
                 packaged = layout != "source"
+                layout_root = self.root if packaged else ROOT
                 name = source.replace("sdk/", "SDK/", 1) if packaged and source.startswith("sdk/") else source
                 if layout == "sdk" and name in {"AGENTS.md", "docs/maintainers/README.md"}:
                     continue
                 def read(path):
                     if layout == "prototype":
                         return prototype[path].decode("utf-8")
-                    return ((self.root if packaged else ROOT) / path).read_text(encoding="utf-8")
+                    return (layout_root / path).read_text(encoding="utf-8")
                 content = read(name)
                 for link in re.findall(r"\]\(([^) ]+)\)", content):
                     if "://" in link:
@@ -206,10 +207,14 @@ class DeveloperExamplesTest(unittest.TestCase):
                     path, _, fragment = link.partition("#")
                     target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
                     with self.subTest(name=name, link=link, layout=layout):
-                        if layout == "sdk":
+                        if layout == "prototype":
+                            self.assertIn(target, prototype)
+                        elif layout == "sdk":
                             self.assertIn(target, self.names)
-                        linked = read(target)
+                        else:
+                            self.assertTrue((layout_root / target).is_file(), target)
                         if fragment:
+                            linked = read(target)
                             headings = re.findall(r"^#+ (.+)$", linked, re.M)
                             slugs = [re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in headings]
                             self.assertIn(fragment, slugs)
