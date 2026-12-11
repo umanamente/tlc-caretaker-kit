@@ -8,7 +8,7 @@ local WheelLayout = require("caretakerkit.wheel_layout")
 local Save = require("caretakerkit.save_store")
 local NativeSave = require("caretakerkit.save_native")
 
-local HOST_VERSION = "1.1.0"
+local HOST_VERSION = "1.1.1"
 
 local function log(message)
     print("[CaretakerKit] " .. message .. "\n")

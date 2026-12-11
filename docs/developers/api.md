@@ -1,6 +1,6 @@
 # Lua SDK API reference
 
-This reference covers the author-facing API of SDK **1.0.0**. The SDK is a Lua module embedded privately in each consumer. An optional Kit host negotiates capabilities with it. Read this page for lifecycle, actions, input, UI and translations. The settings reference covers schema, handles, file/INI codecs and storage callbacks. [Settings API](settings-api.md) · [Runnable examples](examples.md) · [Client source](../../sdk/CaretakerKitClient.lua)
+This reference covers the author-facing API of SDK **1.0.1**. The SDK is a Lua module embedded privately in each consumer. An optional Kit host negotiates capabilities with it. Read this page for lifecycle, actions, input, UI and translations. The settings reference covers schema, handles, file/INI codecs and storage callbacks. [Settings API](settings-api.md) · [Runnable examples](examples.md) · [Client source](../../sdk/CaretakerKitClient.lua)
 
 ## Calling conventions
 

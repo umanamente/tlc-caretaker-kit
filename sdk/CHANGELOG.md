@@ -2,6 +2,10 @@
 
 GitHub Actions generates SDK entries from commits. Each released SDK archive contains the changelog for its version.
 
+## 1.0.1
+
+- open the Caretaker Kit page on Nexus Mods
+
 ## 1.0.0
 
 - prepare Caretaker Kit and SDK 1.0.0

@@ -1,4 +1,4 @@
-# Caretaker Kit SDK 1.0.0
+# Caretaker Kit SDK 1.0.1
 
 Use this SDK to expose a UE4SS mod's actions, shortcuts and settings to Caretaker Kit in *The Last Caretaker*. Players can use your mod with just UE4SS. When Kit is installed, the same declarations can appear in Mod Settings, the shortcut editor and the quick wheel.
 

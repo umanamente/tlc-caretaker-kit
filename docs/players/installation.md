@@ -1,6 +1,6 @@
 # Installing Caretaker Kit
 
-Caretaker Kit 1.1.0 targets The Last Caretaker, Steam Update 7 (build `27024100`), with UE4SS revision `527a483b`. Install UE4SS first, then use `CaretakerKit-1.1.0-player.zip`.
+Caretaker Kit 1.1.1 targets The Last Caretaker, Steam Update 7 (build `27024100`), with UE4SS revision `527a483b`. Install UE4SS first, then use `CaretakerKit-1.1.1-player.zip`.
 
 1. Close the game and open The Last Caretaker's local files in Steam.
 2. Extract the player ZIP into the game directory, merging its `Voyage` folder with the existing one.
