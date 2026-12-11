@@ -82,11 +82,14 @@ Use `showRange` when drawing your display. Calling `refreshDisplay()` initialize
 
 ### Use an existing INI file
 
-To store the same field in an INI file, replace the `display` definition above with the following code. Set the path to your mod's settings file in an existing writable directory.
+To keep the same INI editable in standalone play and in the Kit menu, prepare a user copy at startup. In this example `modRoot` is your installed mod directory. Ship `config.default.ini` in the archive and pass the returned path to your gameplay reader and settings adapter. You can call `prepareUserFile` before `connect`.
 
 ```lua
 local ini = require("beacon_log.vendor.CaretakerKitIni")
-local path = assert(os.getenv("LOCALAPPDATA")) .. "/BeaconLog.ini"
+local path = assert(client.prepareUserFile("example.beacon-log", "config.ini", {
+    legacyPath = modRoot .. "/config.ini",
+    defaultPath = modRoot .. "/config.default.ini",
+}))
 local codec = assert(ini.codec({
     showRange = { section = "Display", key = "ShowRange", type = "boolean" },
 }))

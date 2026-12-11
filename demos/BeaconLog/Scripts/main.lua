@@ -4,7 +4,8 @@ local mod = assert(client.connect({
     modId = "example.beacon-log", modName = "Beacon Log", modVersion = "1.0.0",
 }))
 
-local preferences, text = settings.register(mod, client)
+local modRoot = assert(debug.getinfo(1, "S").source:gsub("\\", "/"):match("^@(.*)/Scripts/main%.lua$"))
+local preferences, text = settings.register(mod, client, modRoot)
 local showRange, radius
 local function refresh(group)
     local visible, status = group:get("showRange")

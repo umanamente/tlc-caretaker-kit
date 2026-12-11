@@ -602,6 +602,28 @@ local function makeLocalDirectory(root, relative)
     return ok and made == true
 end
 
+local function ensureLocalDirectory(root, directory, parent)
+    if os.rename(parent, parent) or makeLocalDirectory(root, directory) or os.rename(parent, parent) then
+        return true
+    end
+    return nil, "settings_write_failed"
+end
+
+-- Publish a checked copy on the destination volume while the caller holds the file lock.
+local function publishCopy(dest, bytes)
+    local temporary = dest .. ".import"
+    local file = io.open(temporary, "wb")
+    if not file then return nil, "settings_write_failed" end
+    local written = file:write(bytes)
+    local closed = file:close()
+    if not written or not closed or readFile(temporary) ~= bytes or not os.rename(temporary, dest) then
+        os.remove(temporary)
+        return nil, "settings_write_failed"
+    end
+    if readFile(dest) ~= bytes then return nil, "settings_conflict" end
+    return true
+end
+
 -- Migration is scoped to one registered group. Windows rename publishes or moves
 -- a complete file and fails if another writer has already claimed its destination.
 local function localLocation(root, directory, name, previous, valid, fallback)
@@ -610,10 +632,7 @@ local function localLocation(root, directory, name, previous, valid, fallback)
     local checked = false
 
     local function ensure()
-        if os.rename(parent, parent) or makeLocalDirectory(root, directory) or os.rename(parent, parent) then
-            return true
-        end
-        return nil, "settings_write_failed"
+        return ensureLocalDirectory(root, directory, parent)
     end
     local function pair(base)
         local files = {}
@@ -647,21 +666,18 @@ local function localLocation(root, directory, name, previous, valid, fallback)
                 if #bytes > MAX_RECORD then return nil, "settings_invalid_file" end
                 local ok, why = valid(bytes)
                 if not ok then return nil, why or "settings_invalid_file" end
-                local from = source .. suffix
                 if source == fallback then
                     -- An installation-local fallback can belong to other Windows
                     -- users and may reside on another volume. Import it read-only.
-                    from = dest .. ".import"
-                    local file = io.open(from, "wb")
-                    if not file then return nil, "settings_write_failed" end
-                    local written = file:write(bytes)
-                    local closed = file:close()
-                    if not written or not closed or readFile(from) ~= bytes then return nil, "settings_write_failed" end
-                end
-                if not os.rename(from, dest) then return nil, "settings_write_failed" end
-                if readFile(dest) ~= bytes then
-                    if source ~= fallback then os.rename(dest, from) end
-                    return nil, "settings_conflict"
+                    local copied, reason = publishCopy(dest, bytes)
+                    if not copied then return nil, reason end
+                else
+                    local from = source .. suffix
+                    if not os.rename(from, dest) then return nil, "settings_write_failed" end
+                    if readFile(dest) ~= bytes then
+                        os.rename(dest, from)
+                        return nil, "settings_conflict"
+                    end
                 end
             end
         end
@@ -1300,6 +1316,63 @@ local function contextAllows(mode, source, ownsInput)
 end
 
 local Client = { CLIENT_VERSION = CLIENT_VERSION }
+-- Prepare one player-editable file before loading gameplay settings or connecting a host.
+-- Sources are read-only. Return the user path, or nil and a settings error.
+function Client.prepareUserFile(modId, name, options)
+    if options == nil then options = {} end
+    if not identifier(modId) or not identifier(name) or type(options) ~= "table" then
+        return nil, "invalid_settings_path"
+    end
+    -- Keep the author's filename and extension. SDK transaction sidecars share this directory.
+    local lower = name:lower()
+    local extension = lower:match("%.([^.]+)$")
+    if pathComponent(lower) ~= lower or lower:find(".lock.", 1, true)
+        or extension == "bak" or extension == "tmp" or extension == "import" or extension == "lock" then
+        return nil, "invalid_settings_path"
+    end
+    for _, key in ipairs({"legacyPath", "defaultPath"}) do
+        local source = options[key]
+        if source ~= nil and (type(source) ~= "string" or source == "" or source:find("%z")) then
+            return nil, "invalid_settings_path"
+        end
+    end
+    local root = localProfile()
+    if not root or root == "" or root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+    local directory = "mods/" .. pathComponent(modId)
+    local parent = root .. "/CaretakerKit/" .. directory
+    local path = parent .. "/" .. name
+    local function readUserFile(source)
+        local bytes, reason = readFile(source)
+        if bytes and #bytes > MAX_RECORD then return nil, "settings_invalid_file" end
+        return bytes, reason
+    end
+    local current, reason = readUserFile(path)
+    if current then return path end
+    if reason ~= "missing" then return nil, reason end
+    local made, why = ensureLocalDirectory(root, directory, parent)
+    if not made then return nil, why end
+    local prepared, failure = withFileLock(path, function()
+        -- Another mod instance may have initialized the file before we acquired the lock.
+        local sources = {path, path .. ".bak"}
+        if options.legacyPath then
+            sources[#sources + 1] = options.legacyPath
+            sources[#sources + 1] = options.legacyPath .. ".bak"
+        end
+        if options.defaultPath then sources[#sources + 1] = options.defaultPath end
+        for _, source in ipairs(sources) do
+            local bytes, err = readUserFile(source)
+            if bytes then
+                if source == path then return true end
+                return publishCopy(path, bytes)
+            end
+            if err ~= "missing" then return nil, err end
+        end
+        return nil, "missing"
+    end)
+    if prepared then return path end
+    return nil, failure
+end
+
 -- Create storage for an existing file.
 -- Pass client.settingsFile(path, codec) to settings.define as spec.storage.
 -- codec.decode(bytes) returns values and a document. codec.encode(changes, document, values) returns bytes.

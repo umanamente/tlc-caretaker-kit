@@ -31,7 +31,7 @@ Wire each entry point to the named action once. If the original hotkey toggled a
 | Existing source | Integration |
 |---|---|
 | Existing reader and writer | Supply `storage.read()` and `storage.apply(changes, sourceRevision)`. Return a revision that changes with the underlying data. Make an acknowledged write visible to the reader. Keep both UIs on this path. |
-| Existing INI | Use `client.settingsFile(path, ini.codec(mapping))` with the mod's original writable path. Keep stable field IDs even if the INI keys use different names. [Beacon Log mapping](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) |
+| Existing INI | For a file deployed by a mod manager, call `client.prepareUserFile` with its legacy path and the packaged template. Read the returned path at startup and use `client.settingsFile(path, ini.codec(mapping))` for edits. An existing external user-owned INI can continue to use its original path. [Beacon Log mapping](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) |
 | Move from an old store to local JSON | Use `importFrom`. Return `nil, "missing"` for a missing source. Supply a valid table for a successful read. Test first launch, restart and a corrupt destination. [Import module](examples/import_ini.lua) |
 | Existing save or account data | Identify the account or world before reading. Surface a temporary status while waiting. For migration into a Kit scope, submit validated values when the new handle is ready and record migration only after confirmed success. [Storage and conflict handling](README.md#steam-profile-and-world-saves) |
 

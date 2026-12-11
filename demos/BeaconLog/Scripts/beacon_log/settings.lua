@@ -1,7 +1,7 @@
 local ini = require("beacon_log.vendor.CaretakerKitIni")
 local M = {}
 
-function M.register(mod, client)
+function M.register(mod, client, modRoot)
     local text = assert(mod.i18n.define({
         sourceLocale = "en", names = { en = "English", ru = "Русский" },
         catalogs = {
@@ -12,7 +12,11 @@ function M.register(mod, client)
         },
         picker = { widget = "segments" },
     }))
-    local path = assert(os.getenv("LOCALAPPDATA")) .. "/CaretakerKit-BeaconLog-example.ini"
+    local profile = os.getenv("LOCALAPPDATA")
+    local path = assert(client.prepareUserFile("example.beacon-log", "config.ini", {
+        legacyPath = profile and (profile .. "/CaretakerKit-BeaconLog-example.ini"),
+        defaultPath = modRoot .. "/config.default.ini",
+    }))
     local codec = assert(ini.codec({
         showRange = { section = "Display", key = "ShowRange", type = "boolean" },
         radius = { section = "Display", key = "Radius", type = "number" },
