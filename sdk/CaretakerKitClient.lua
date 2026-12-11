@@ -1153,8 +1153,7 @@ local nextGeneration = 0
 -- Keep the ownership key and widget marker stable across SDK releases.
 Entry.noticeOwnerKey = "missing-host-owner"
 local NOTICE_MARKER = "CaretakerKitMissingHostNotice_"
--- Use the game's Nexus search until the mod has a permanent page.
-local NEXUS_URL = "https://www.nexusmods.com/games/thelastcaretaker/search?keyword=CaretakerKit"
+local NEXUS_URL = "https://www.nexusmods.com/thelastcaretaker/mods/491"
 local NOTICE_GRACE = 5
 local modsRoot = modRoot and modRoot:match("^(.*)/[^/]+$")
 local notice, missingSince, checkedAt, entryMissing, noticeError
@@ -1389,7 +1388,7 @@ local function scanNotices(current)
 end
 
 -- Run on the game thread to maintain a single install notice across client copies. After a confirmed click,
--- recheck ownership and host availability before opening the game's Nexus Mods search.
+-- recheck ownership and host availability before opening the Caretaker Kit page on Nexus Mods.
 local function pumpNotice()
     if loading or not next(mods) or not modsRoot or hostLive() then
         missingSince = nil

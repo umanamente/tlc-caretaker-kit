@@ -292,7 +292,7 @@ class TitleMenuTests(unittest.TestCase):
                 dispatchClick(first.children[1])
                 dispatchClick(first.children[1])
                 step(alpha, beta)
-                assert(#launches == 1 and launches[1]:match('^https://www.nexusmods.com/'))
+                assert(#launches == 1 and launches[1] == 'https://www.nexusmods.com/thelastcaretaker/mods/491')
                 alpha.ModRef.OnUnload()
                 assert(root.children[2] == first)
                 -- UE4SS removes the old Lua hooks while uninstalling the mod.
