@@ -57,6 +57,10 @@ Enter a name and choose **Create set** for another layout. Use **Rename**, choos
 
 For example, you can assign colors across eight pages of eight actions, choose **OK**, and find the same colors after a restart. Kit reads existing `wheel.ck` files when you update.
 
+## Local settings
+
+Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck and visibility.ck. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
+
 ## Profile and world settings
 
 A **Profile** group applies across worlds on the current Steam account. Edits are written locally immediately. The next game save includes a profile snapshot in the current world's slot.

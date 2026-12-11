@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
@@ -28,7 +29,7 @@ class PreferencesTest(unittest.TestCase):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.path = self.root / "CaretakerKit-test.preferences~~general.json"
+        self.path = self.root / "CaretakerKit/mods/test.preferences/general.json"
 
     def consumer(self):
         lua = self.engine.sandbox()
@@ -47,7 +48,7 @@ class PreferencesTest(unittest.TestCase):
             assert(prefs:get("text") == "sample")
             assert(prefs:get("mode") == "auto")
         ''')
-        self.assertFalse(self.path.exists())
+        self.assertFalse((self.root / "CaretakerKit").exists())
         lua.execute(r'''
             assert(prefs:apply({enabled=false, number=0, text="雪 \" , : % \\", mode="manual"}))
             assert(prefs:set("text", ""))
@@ -67,6 +68,7 @@ class PreferencesTest(unittest.TestCase):
         ''')
 
     def test_future_or_invalid_document_stays_intact_and_missing_target_recovers(self):
+        self.path.parent.mkdir(parents=True)
         for text, reason in [
             ('{"schemaVersion":2,"enabled":false}', "settings_schema_version"),
             ('{"schemaVersion":1,"enabled":"false"}', "settings_invalid_value"),
@@ -294,7 +296,85 @@ class PreferencesTest(unittest.TestCase):
         self.engine.ticks()
         self.assertGreater(lua.globals().reads, resumed_at)
 
+    def test_group_migrates_primary_and_backup_without_changing_bytes(self):
+        old = self.root / "CaretakerKit-test.preferences~~general.json"
+        primary = b'{"schemaVersion":1,"enabled":false,"unknown":null}\r\n'
+        backup = b'{"schemaVersion":1,"enabled":true}'
+        old.write_bytes(primary)
+        old.with_suffix(".json.bak").write_bytes(backup)
+        lua = self.consumer()
+        lua.execute('prefs = assert(api.settings.define("general",spec)); assert(prefs:get("enabled") == false)')
+        self.assertEqual(self.path.read_bytes(), primary)
+        self.assertEqual(self.path.with_suffix(".json.bak").read_bytes(), backup)
+        self.assertFalse(old.exists())
+        self.assertFalse(old.with_suffix(".json.bak").exists())
+
+    def test_new_backup_wins_over_a_divergent_old_primary(self):
+        old = self.root / "CaretakerKit-test.preferences~~general.json"
+        old.write_bytes(b'{"schemaVersion":1,"enabled":true}')
+        self.path.parent.mkdir(parents=True)
+        self.path.with_suffix(".json.bak").write_bytes(b'{"schemaVersion":1,"enabled":false}')
+        lua = self.consumer()
+        lua.execute('prefs = assert(api.settings.define("general",spec)); assert(prefs:get("enabled") == false)')
+        self.assertTrue(old.is_file())
+        self.assertFalse(self.path.exists())
+
+    def test_migration_retries_an_interrupted_backup_move(self):
+        old = self.root / "CaretakerKit-test.preferences~~general.json.bak"
+        old.write_bytes(b'{"schemaVersion":1,"enabled":false}')
+        self.path.parent.mkdir(parents=True)
+        self.path.write_bytes(b'{"schemaVersion":1,"enabled":true}')
+        lua = self.consumer()
+        lua.execute('prefs = assert(api.settings.define("general",spec)); assert(prefs:get("enabled") == true)')
+        self.assertFalse(old.exists())
+        self.assertEqual(self.path.with_suffix(".json.bak").read_bytes(), b'{"schemaVersion":1,"enabled":false}')
+
+    def test_path_components_distinguish_case_reserved_names_and_trailing_dots(self):
+        lua = self.consumer()
+        for mod in ("con", "Con", "nul.txt", "trailing.", "regular", "a" * 64, "A" * 64):
+            lua.globals().testId = mod
+            lua.execute('''local m = assert(sdk.connect({modId=testId,modVersion="1.0.0"}))
+                local g = assert(m.settings.define("aux",spec))
+                assert(g:set("text",testId))''')
+        paths = list((self.root / "CaretakerKit/mods").glob("*/*.json"))
+        self.assertEqual({json.loads(path.read_bytes())["text"] for path in paths},
+                         {"con", "Con", "nul.txt", "trailing.", "regular", "a" * 64, "A" * 64})
+
+    def test_invalid_old_backup_does_not_block_the_migrated_primary(self):
+        backup = self.root / "CaretakerKit-test.preferences~~general.json.bak"
+        backup.write_bytes(b"damaged")
+        self.path.parent.mkdir(parents=True)
+        self.path.write_bytes(b'{"schemaVersion":1,"enabled":false}')
+        lua = self.consumer()
+        lua.execute('prefs = assert(api.settings.define("general",spec))')
+        self.assertEqual(lua.eval('prefs:get("enabled")'), (False, "ready"))
+        self.assertEqual(backup.read_bytes(), b"damaged")
+
+    def test_profile_with_no_representable_alias_reports_the_path_error(self):
+        lua = self.consumer()
+        lua.globals().profile = str(self.root / "profile-?")
+        lua.execute('io.popen = function() return nil end; prefs = assert(api.settings.define("general",spec))')
+        self.assertEqual(lua.eval('prefs:get("enabled")'), (True, "settings_path_unavailable"))
+        self.assertEqual(lua.eval('prefs:set("enabled",false)'), (None, "settings_path_unavailable"))
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_locked_writer_keeps_current_data_and_reclaims_stale_ticket(self):
+        if sys.platform != "win32":
+            self.skipTest("Windows file sharing")
+        lua = self.consumer()
+        lua.execute('prefs = assert(api.settings.define("general",spec)); assert(prefs:set("text","before"))')
+        held = self.path.with_suffix(".json.lock")
+        held.write_bytes(b"interrupted")
+        with held.open("rb"):
+            self.assertEqual(lua.eval('function() return prefs:set("text","after") end')(),
+                             (None, "settings_conflict"))
+            self.assertEqual(json.loads(self.path.read_bytes())["text"], "before")
+        lua.execute('assert(prefs:set("text","after"))')
+        self.assertFalse(held.exists())
+        self.assertEqual(json.loads(self.path.read_bytes())["text"], "after")
+
     def test_file_write_failure_keeps_saved_value(self):
+        self.path.parent.mkdir(parents=True)
         self.path.write_text('{"schemaVersion":1,"number":1}', encoding="utf-8")
         Path(str(self.path) + ".tmp").mkdir()
         lua = self.consumer()
@@ -467,7 +547,7 @@ class PreferencesTest(unittest.TestCase):
             prefs = assert(api.settings.define("defaults",spec))
             assert(prefs:reload() and reads == 1)
         ''')
-        default_path = self.root / "CaretakerKit-test.preferences~~defaults.json"
+        default_path = self.path.with_name("defaults.json")
         self.assertEqual(json.loads(default_path.read_text(encoding="utf-8"))["enabled"], True)
 
     def test_invalid_import_never_replaces_a_source_or_existing_target(self):
@@ -479,6 +559,7 @@ class PreferencesTest(unittest.TestCase):
             assert(not ready and reason == "settings_import_invalid" and not prefs:set("number",0))
         ''')
         self.assertFalse(self.path.exists())
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text('{"schemaVersion":2,"number":1}', encoding="utf-8")
         lua.execute('''
             local ready, reason = prefs:reload()

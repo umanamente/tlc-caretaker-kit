@@ -59,7 +59,7 @@ The default shortcut works during gameplay with or without Kit. Register it once
 
 ## Add settings
 
-Call `mod.settings.define` after connecting. Omitting `storage` gives the group a per-user JSON file. Choose `"session"` for in-memory values. This example keeps a boolean in sync with a setting the player can edit in Kit.
+Call `mod.settings.define` after connecting. Omitting `storage` gives the group a per-user JSON file under `%LOCALAPPDATA%/CaretakerKit/mods/<modId>/`. For example, the display group below uses `mods/example.beacon-log/display.json`. Choose `"session"` for in-memory values. This example keeps a boolean in sync with a setting the player can edit in Kit.
 
 ```lua
 local display = assert(mod.settings.define("display", {

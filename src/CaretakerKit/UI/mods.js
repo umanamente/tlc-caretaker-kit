@@ -337,6 +337,7 @@
   }
   const settingErrors = {
     settings_account_unavailable: ckText("The game did not return the active account."),
+    settings_path_unavailable: ckText("UE4SS cannot open the Windows profile path in the current character encoding."),
     settings_invalid_file: ckText("The settings file is damaged."),
     settings_schema_version: ckText("Unsupported settings file version."),
     settings_invalid_value: ckText("The file contains an invalid value."),

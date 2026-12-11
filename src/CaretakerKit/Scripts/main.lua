@@ -19,9 +19,29 @@ local loadManifest = loadfile(root .. "/Scripts/caretakerkit/manifest.lua", "t",
 local manifest = loadManifest and loadManifest() or {}
 local loadBindings, saveBindings = Store.new(Client._wire, root .. "/bindings.ck")
 local loadWheel, saveWheel = Store.wheel(Client._wire, root .. "/wheel.ck")
-local profile = os.getenv("LOCALAPPDATA")
-local loadVisibility, saveVisibility = Store.new(Client._wire, profile and (profile .. "/CaretakerKit-visibility.ck") or (root .. "/visibility.ck"))
-local loadLanguage, saveLanguage = Store.new(Client._wire, profile and (profile .. "/CaretakerKit-language.ck") or (root .. "/language.ck"))
+local profile = Client._wire.localProfile()
+local function userSetting(name)
+    local fallback = root .. "/" .. name .. ".ck"
+    if not profile or profile == "" then return Store.new(Client._wire, fallback) end
+    local function valid(bytes)
+        local values = Client._wire.decode(bytes)
+        return values and values.format == "1"
+    end
+    local path, prepare, write = Client._wire.localLocation(profile, "host", name .. ".ck",
+        profile .. "/CaretakerKit-" .. name .. ".ck", valid, fallback)
+    local load, save = Store.new(Client._wire, path)
+    local lastError
+    local function read()
+        local ok, reason = prepare()
+        if reason and reason ~= lastError then log(name .. ": " .. reason) end
+        lastError = reason
+        if ok then return load() end
+        return {}
+    end
+    return read, function(values) return write(function() return save(values) end) end
+end
+local loadVisibility, saveVisibility = userSetting("visibility")
+local loadLanguage, saveLanguage = userSetting("language")
 Locale.preference = loadLanguage().language or "auto"
 Locale.refresh(Client._menuEntry)
 local saves = Save.new(Client._wire, NativeSave.new(), log)

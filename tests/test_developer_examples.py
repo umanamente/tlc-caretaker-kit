@@ -176,7 +176,7 @@ class DeveloperExamplesTest(unittest.TestCase):
                     self.engine.ticks()
                     self.assertEqual(host.globals().receipt, "ok")
                 if name == "json":
-                    stored = self.profile / "CaretakerKit-example.beacon-log~~display.json"
+                    stored = self.profile / "CaretakerKit/mods/example.beacon-log/display.json"
                     self.assertIs(json.loads(stored.read_text(encoding="utf-8"))["showRange"], True)
                 else:
                     self.assertIn("ShowRange=true", (self.profile / "BeaconLog.ini").read_text())
