@@ -53,14 +53,26 @@ update(prefs)
 | Policy | Lifetime and acknowledgement |
 |---|---|
 | `session` | Values last for this registration in this run. Works with just the mod. |
-| Default / `local` | Per-user, per-mod and per-group JSON under `%LOCALAPPDATA%`. IDs are encoded in the filename. Preserves unknown scalar keys and uses a backup for a missing primary. A malformed primary surfaces an error. |
+| Default / `local` | One JSON per group under `%LOCALAPPDATA%/CaretakerKit/mods/<modId>/<groupId>.json`. IDs are encoded as Windows path components. Preserves unknown scalar keys and uses a backup for a missing primary. A malformed primary surfaces an error. |
 | Custom `{read,apply}` or `client.settingsFile` | The mod chooses lifetime, path and format. Local declarations and writes work standalone. |
 | `save` with `profile` / `world` | Profile writes update the local profile then stage a snapshot in the current world when available. World writes stage data for the next native save. |
 | `mirrored` with `profile` / `world` | Local acknowledgement can precede the next native save. A mirrored world needs an identifiable saved slot. Handle replica conflicts explicitly. Group data is limited to 8 KiB, profile and world aggregates to 32 KiB each including metadata. Steam Cloud transfer remains unverified. |
 
 A scoped group may report `settings_loading` during map changes, `settings_storage_unavailable` with an older host, or `settings_world_anchor` in an unsaved new world. On a deferred write, distinguish acceptance, local persistence and confirmation in a native save. [Scope, conflict and restoration scenarios](README.md#steam-profile-and-world-saves)
 
+### Moving existing local settings
+
+Each embedded SDK migrates its own registered groups. On first access the adapter moves a valid legacy primary and backup from the Local AppData root, preserving the original bytes. It prefers an existing new store, including a recoverable backup, and preserves a conflicting legacy document for inspection. The mod-provided importer runs when neither layout has saved data. A fresh group uses its declared defaults until a save or an import. Multiple installations and Vortex profiles under one Windows user share these groups.
+
+Before downgrading a consumer, close the game and copy the current JSON and its available backup to the old SDK’s flat filenames. Keep a copy of both layouts when resolving conflicts. Custom adapters still use the path the author provides. An INI shipped in a mod archive can serve as the source for a one-time import into local storage. Read gameplay settings from the same group handle afterward.
+
 ## Custom adapters, files and INI
+
+Call `client.prepareUserFile(modId, name, options)` at startup when a mod ships a settings template or previously wrote to an installed INI. It returns a usable path under `%LOCALAPPDATA%/CaretakerKit/mods/<encoded modId>/`, or `nil, reason`. It works before `connect` and without a Kit host. Pass this path to the gameplay reader and to `client.settingsFile`. Older embedded SDKs can be identified by checking for the function.
+
+An existing user file wins. If it is missing, the SDK copies the first available file in this order: the user's `.bak`, `options.legacyPath`, its `.bak`, then `options.defaultPath`. Both options are optional paths supplied by the author. A successful copy preserves the exact bytes, including comments, BOM and line endings. Source files and deployment links stay intact. An empty source is valid. Unreadable or oversized files report an error. If every source is missing, the result is `nil, "missing"`. When a manager removes the old INI during an upgrade, only a surviving copy can supply those settings.
+
+Use a single filename of 1–64 ASCII ID characters. The file keeps its name. Choose a distinct filename from your local JSON groups. Windows device names, trailing dots and SDK sidecars (`.bak`, `.tmp`, `.import`, `.lock` and `.lock.*`) are reserved. Invalid arguments return `invalid_settings_path`. File reads are bounded to 32 KiB. Preparation can also return `settings_path_unavailable`, `settings_read_failed`, `settings_invalid_file`, `settings_write_failed` or `settings_conflict`. A caller can retry after a competing writer finishes. [Packaged INI example](examples.md#read-and-write-an-existing-ini)
 
 | Call | Contract |
 |---|---|

@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
+from lupa.lua54 import LuaRuntime
+
 from test_prototype import Engine, ROOT, payload
 from build import build_sdk
 
@@ -64,8 +66,10 @@ class DeveloperExamplesTest(unittest.TestCase):
         self.assertIn(snippet, sample)
 
     def test_beacon_ini_host_edit_restart_and_unload(self):
-        ini = self.profile / "CaretakerKit-BeaconLog-example.ini"
-        ini.write_bytes((self.examples / "before.ini").read_bytes())
+        legacy = self.profile / "CaretakerKit-BeaconLog-example.ini"
+        previous = (self.examples / "before.ini").read_bytes()
+        legacy.write_bytes(previous)
+        ini = self.profile / "CaretakerKit/mods/example.beacon-log/config.ini"
         beacon = self.sandbox("BeaconLog")
         beacon.execute('dofile(scripts .. "/main.lua")')
         self.engine.ticks()
@@ -82,6 +86,7 @@ class DeveloperExamplesTest(unittest.TestCase):
         self.engine.ticks()
         self.assertEqual(host.globals().receipt, "ok")
         self.assertEqual(ini.read_bytes(), (self.examples / "after.ini").read_bytes())
+        self.assertEqual(legacy.read_bytes(), previous)
         # An actual external edit between presentation and dispatch must still win.
         host.execute("""
             local client = service.clients["example.beacon-log"]
@@ -113,6 +118,92 @@ class DeveloperExamplesTest(unittest.TestCase):
         fresh.execute("press(Key.F10)")
         self.engine.ticks()
         self.assertIn("[Beacon Log] invocation=1 source=hotkey range=hidden\n", self.engine.messages)
+
+    def standalone_files(self):
+        """Load only the shipped Lua client, with no host, connection or UE4SS globals."""
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.globals().profile = self.profile.as_posix()
+        lua.execute('os.getenv = function(k) if k == "LOCALAPPDATA" then return profile end end')
+        lua.globals().sdk = lua.execute((self.root / "SDK/CaretakerKitClient.lua").read_text(encoding="utf-8"))
+        return lua
+
+    def test_prepare_user_ini_preserves_vortex_hardlink_without_host(self):
+        source = self.profile / "game/config.ini"
+        source.parent.mkdir()
+        staged = self.profile / "staged.ini"
+        before = b"\xef\xbb\xbf; comment\r\n[Display]\r\nShowRange=Yes\r\nUnknown=keep\r\n"
+        staged.write_bytes(before)
+        source.hardlink_to(staged)
+        template = self.root / "Mods/BeaconLog/config.default.ini"
+        lua = self.standalone_files()
+        lua.globals().options = lua.table(legacyPath=str(source), defaultPath=str(template))
+        value = lua.eval('sdk.prepareUserFile("example.beacon-log", "config.ini", options)')
+        user = self.profile / "CaretakerKit/mods/example.beacon-log/config.ini"
+        self.assertEqual(Path(value), user)
+        self.assertEqual(user.read_bytes(), before)
+        self.assertFalse(user.samefile(staged))
+
+        lua.globals().userPath = value
+        lua.globals().ini = lua.execute((self.root / "SDK/CaretakerKitIni.lua").read_text(encoding="utf-8"))
+        lua.execute("""
+            local codec = assert(ini.codec({visible={section="Display", key="ShowRange", type="boolean"}}))
+            local store = assert(sdk.settingsFile(userPath, codec))
+            local values, revision = store.read()
+            assert(values.visible and store.apply({visible=false}, revision))
+        """)
+        edited = before.replace(b"=Yes", b"=No")
+        self.assertEqual(user.read_bytes(), edited)
+        self.assertTrue(source.samefile(staged))
+        self.assertEqual(staged.read_bytes(), before)
+        restarted = self.standalone_files()
+        self.assertEqual(Path(restarted.eval('sdk.prepareUserFile("example.beacon-log", "config.ini")')), user)
+        self.assertEqual(user.read_bytes(), edited)
+
+    def test_prepare_user_file_fresh_install_and_recovery_precedence(self):
+        lua = self.standalone_files()
+        template = self.root / "Mods/BeaconLog/config.default.ini"
+        legacy = self.profile / "legacy.ini"
+        options = lua.table(defaultPath=str(template), legacyPath=str(legacy))
+        prepare = lua.eval('function(o) return sdk.prepareUserFile("example.beacon-log", "config.ini", o) end')
+        user = Path(prepare(options))
+        self.assertEqual(user.read_bytes(), template.read_bytes())
+        user.unlink()
+        legacy.with_suffix(".ini.bak").write_bytes(b"; previously saved\r\n")
+        self.assertEqual(Path(prepare(options)), user)
+        self.assertEqual(user.read_bytes(), b"; previously saved\r\n")
+        user.unlink()
+        backup = user.with_suffix(".ini.bak")
+        backup.write_bytes(b"")
+        legacy.write_bytes(b"; old installation")
+        self.assertEqual(Path(prepare(options)), user)
+        self.assertEqual(user.read_bytes(), b"")
+        self.assertEqual(backup.read_bytes(), b"")
+
+    def test_prepare_user_file_rejects_bad_paths_and_retries_failed_seed(self):
+        lua = self.standalone_files()
+        prepare = lua.globals().sdk.prepareUserFile
+        for mod, name in (("../outside", "config.ini"), ("safe", "../config.ini"), ("safe", "CON.ini"),
+                          ("safe", "config.ini.bak"), ("safe", "config.ini.")):
+            with self.subTest(mod=mod, name=name):
+                self.assertEqual(prepare(mod, name), (None, "invalid_settings_path"))
+        self.assertFalse((self.profile / "CaretakerKit").exists())
+        source = self.profile / "legacy.ini"
+        template = self.root / "Mods/BeaconLog/config.default.ini"
+        options = lua.table(legacyPath=str(source), defaultPath=str(template))
+        user = self.profile / "CaretakerKit/mods/safe/config.ini"
+        self.assertEqual(prepare("safe", "config.ini"), (None, "missing"))
+        source.write_bytes(b"x" * 32769)
+        self.assertEqual(prepare("safe", "config.ini", options), (None, "settings_invalid_file"))
+        self.assertFalse(user.exists())
+        source.write_bytes(b"original")
+        temporary = user.with_suffix(".ini.import")
+        temporary.mkdir()
+        self.assertEqual(prepare("safe", "config.ini", options), (None, "settings_write_failed"))
+        self.assertFalse(user.exists())
+        self.assertEqual(source.read_bytes(), b"original")
+        temporary.rmdir()
+        self.assertEqual(Path(prepare("safe", "config.ini", options)), user)
+        self.assertEqual(user.read_bytes(), b"original")
 
     def test_recipe_modules_with_pending_and_missing_features(self):
         lua = self.sandbox("BeaconLog")
@@ -157,6 +248,7 @@ class DeveloperExamplesTest(unittest.TestCase):
             with self.subTest(storage=name):
                 self.engine = Engine()
                 lua = self.sandbox("BeaconLog")
+                lua.globals().modRoot = (self.root / "Mods/BeaconLog").as_posix()
                 lua.execute(setup + "\n" + group)
                 self.engine.ticks()
                 lua.execute("press(Key.F10)")
@@ -176,10 +268,10 @@ class DeveloperExamplesTest(unittest.TestCase):
                     self.engine.ticks()
                     self.assertEqual(host.globals().receipt, "ok")
                 if name == "json":
-                    stored = self.profile / "CaretakerKit-example.beacon-log~~display.json"
+                    stored = self.profile / "CaretakerKit/mods/example.beacon-log/display.json"
                     self.assertIs(json.loads(stored.read_text(encoding="utf-8"))["showRange"], True)
                 else:
-                    self.assertIn("ShowRange=true", (self.profile / "BeaconLog.ini").read_text())
+                    self.assertIn("ShowRange=true", (self.profile / "CaretakerKit/mods/example.beacon-log/config.ini").read_text())
                 lua.execute("ModRef.OnUnload()")
 
     def test_author_links_resolve_in_both_layouts(self):

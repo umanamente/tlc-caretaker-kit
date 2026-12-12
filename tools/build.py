@@ -155,6 +155,7 @@ def sdk_payload(manifest):
         files[f"Mods/{name}/LICENSE-CaretakerKit"] = files["LICENSE"]
         files[f"Mods/{name}/enabled.txt"] = b""
     files[f"Mods/BeaconLog/Scripts/beacon_log/vendor/{INI.name}"] = ini
+    files["Mods/BeaconLog/config.default.ini"] = (ROOT / "demos/BeaconLog/config.default.ini").read_bytes()
     for path in (ROOT / "docs/developers").rglob("*"):
         if path.is_file():
             data = packaged_guide(path) if path.suffix == ".md" else path.read_bytes()

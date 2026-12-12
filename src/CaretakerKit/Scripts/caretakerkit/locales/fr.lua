@@ -125,6 +125,7 @@ return {
     ["Could not read the previous config."] = "Impossible de lire la configuration précédente.",
     ["Could not read settings."] = "Impossible de lire les paramètres.",
     ["Waiting for settings from the loaded game."] = "En attente des paramètres du jeu chargé.",
+    ["UE4SS cannot open the Windows profile path in the current character encoding."] = "UE4SS ne peut pas ouvrir le chemin du profil Windows avec l’encodage actuel.",
     ["Settings storage is unavailable."] = "Le stockage des paramètres est indisponible.",
     ["Save this world in the game first."] = "Enregistrez d'abord ce monde dans le jeu.",
     ["The game save and local settings differ."] = "Les paramètres de sauvegarde du jeu et locaux diffèrent.",

@@ -125,6 +125,7 @@ return {
     ["Could not read the previous config."] = "以前の設定を読み込めませんでした。",
     ["Could not read settings."] = "設定を読み込めませんでした。",
     ["Waiting for settings from the loaded game."] = "ワールドが読み込まれ、設定が取得できるのを待っています。",
+    ["UE4SS cannot open the Windows profile path in the current character encoding."] = "現在の文字コードでは、UE4SS は Windows プロファイルのパスを開けません。",
     ["Settings storage is unavailable."] = "設定の保存先にアクセスできません。",
     ["Save this world in the game first."] = "まずゲーム内でこのワールドを保存してください。",
     ["The game save and local settings differ."] = "ゲーム内のセーブデータとローカルの設定が異なります。",

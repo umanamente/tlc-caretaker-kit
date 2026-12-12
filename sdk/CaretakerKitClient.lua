@@ -533,6 +533,184 @@ local function fileName(id)
     return id:lower() .. "~" .. string.format("%x", capitals)
 end
 
+-- Pin the winning writer's ticket with an open CRT handle. Windows rejects
+-- deletion while pinned and releases the handle if the process exits.
+local function withFileLock(path, operation)
+    if package.config:sub(1, 1) ~= "\\" then return operation() end
+    local lock = path .. ".lock"
+    local token = os.tmpname():match("([^/\\]+)$") .. tostring({}):match("%x+$")
+    local ticket = lock .. "." .. token
+    local file = io.open(ticket, "wb")
+    if not file then return nil, "settings_write_failed" end
+    local wrote = file:write(token)
+    local closed = file:close()
+    if not wrote or not closed then os.remove(ticket); return nil, "settings_write_failed" end
+    os.remove(lock) -- Recover an unpinned ticket from a terminated or interrupted writer.
+    if not os.rename(ticket, lock) then os.remove(ticket); return nil, "settings_conflict" end
+    local held = io.open(lock, "rb")
+    if not held then return nil, "settings_conflict" end
+    if held:read(#token + 1) ~= token then held:close(); return nil, "settings_conflict" end
+    local ok, result, reason = pcall(operation)
+    held:close()
+    os.remove(lock)
+    if not ok then return nil, "settings_write_failed" end
+    return result, reason
+end
+
+-- An ANSI CRT may substitute '?' when reading a Unicode environment variable.
+-- Use a Windows-generated ASCII alias when the volume provides one.
+local profileAliases = {}
+local function localProfile()
+    local root = os.getenv("LOCALAPPDATA")
+    if not root or not root:find("?", 1, true) or root:find('[\r\n"]') then return root end
+    if profileAliases[root] then return profileAliases[root] end
+    local ok, alias = pcall(function()
+        local pipe = io.popen('for %I in ("%LOCALAPPDATA%") do @echo "%~sI"', "r")
+        if not pipe then return end
+        local line = pipe:read("*l")
+        local closed = pipe:close()
+        return closed and line and line:match('^"([ -~]+)"%s*$')
+    end)
+    profileAliases[root] = ok and alias and not alias:find('[?"\r\n]') and alias or root
+    return profileAliases[root]
+end
+
+-- Windows treats case, trailing dots and DOS device names specially in path components.
+local function pathComponent(id)
+    local name = fileName(id)
+    local stem = name:match("^[^.]+")
+    if stem == "aux" or stem == "con" or stem == "prn" or stem == "nul"
+        or stem:match("^com[1-9]$") or stem:match("^lpt[1-9]$") then name = "~" .. name end
+    if name:sub(-1) == "." then name = name .. "~" end
+    return name
+end
+
+-- Directory suffixes contain only encoded IDs; quote the profile path for the shell.
+local function makeLocalDirectory(root, relative)
+    if relative ~= "host" and not relative:match("^mods/[a-z0-9_%.~%-]+$") then return false end
+    local command
+    if package.config:sub(1, 1) == "\\" then
+        if root:find('[\r\n"]') then return false end
+        local base = root:find("[%%!]") and "%LOCALAPPDATA%" or root:gsub("/", "\\")
+        local folder = '"' .. base .. '\\CaretakerKit\\' .. relative:gsub("/", "\\") .. '"'
+        command = "if not exist " .. folder .. " mkdir " .. folder
+    else
+        local folder = (root .. "/CaretakerKit/" .. relative):gsub("'", "'\\''")
+        command = "mkdir -p '" .. folder .. "'"
+    end
+    local ok, made = pcall(os.execute, command)
+    return ok and made == true
+end
+
+local function ensureLocalDirectory(root, directory, parent)
+    if os.rename(parent, parent) or makeLocalDirectory(root, directory) or os.rename(parent, parent) then
+        return true
+    end
+    return nil, "settings_write_failed"
+end
+
+-- Publish a checked copy on the destination volume while the caller holds the file lock.
+local function publishCopy(dest, bytes)
+    local temporary = dest .. ".import"
+    local file = io.open(temporary, "wb")
+    if not file then return nil, "settings_write_failed" end
+    local written = file:write(bytes)
+    local closed = file:close()
+    if not written or not closed or readFile(temporary) ~= bytes or not os.rename(temporary, dest) then
+        os.remove(temporary)
+        return nil, "settings_write_failed"
+    end
+    if readFile(dest) ~= bytes then return nil, "settings_conflict" end
+    return true
+end
+
+-- Migration is scoped to one registered group. Windows rename publishes or moves
+-- a complete file and fails if another writer has already claimed its destination.
+local function localLocation(root, directory, name, previous, valid, fallback)
+    local parent = root .. "/CaretakerKit/" .. directory
+    local path = parent .. "/" .. name
+    local checked = false
+
+    local function ensure()
+        return ensureLocalDirectory(root, directory, parent)
+    end
+    local function pair(base)
+        local files = {}
+        for _, suffix in ipairs({"", ".bak"}) do
+            local bytes, reason = readFile(base .. suffix)
+            if not bytes and reason ~= "missing" then return nil, reason end
+            files[suffix] = bytes
+        end
+        return files
+    end
+    local function sourcePair()
+        local files, reason = pair(previous)
+        if not files or next(files) or not fallback then return files, reason, previous end
+        files, reason = pair(fallback)
+        return files, reason, fallback
+    end
+    local function migrate()
+        local target, reason = pair(path)
+        if not target then return nil, reason end
+        local old, err, source = sourcePair()
+        if not old then return nil, err end
+        if next(target) and old[""] then
+            if target[""] ~= old[""] then
+                print("[CaretakerKit] Preserved both settings files: " .. source .. " and " .. path)
+            end
+            return true
+        end
+        for _, suffix in ipairs({"", ".bak"}) do
+            local bytes, dest = old[suffix], path .. suffix
+            if bytes and not target[suffix] then
+                if #bytes > MAX_RECORD then return nil, "settings_invalid_file" end
+                local ok, why = valid(bytes)
+                if not ok then return nil, why or "settings_invalid_file" end
+                if source == fallback then
+                    -- An installation-local fallback can belong to other Windows
+                    -- users and may reside on another volume. Import it read-only.
+                    local copied, reason = publishCopy(dest, bytes)
+                    if not copied then return nil, reason end
+                else
+                    local from = source .. suffix
+                    if not os.rename(from, dest) then return nil, "settings_write_failed" end
+                    if readFile(dest) ~= bytes then
+                        os.rename(dest, from)
+                        return nil, "settings_conflict"
+                    end
+                end
+            end
+        end
+        return true
+    end
+    local function prepare()
+        if checked then return true end
+        if root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+        local old, reason = sourcePair()
+        if old and next(old) then
+            local ok
+            ok, reason = ensure()
+            if ok then ok, reason = withFileLock(path, migrate) end
+        end
+        if reason then
+            -- A leftover legacy file must not disable a usable new store.
+            local bytes = readFile(path) or readFile(path .. ".bak")
+            if not bytes or not valid(bytes) then return nil, reason end
+            print("[CaretakerKit] Preserved legacy settings for " .. path .. " (" .. reason .. ")")
+        end
+        checked = true
+        return true
+    end
+    local function write(operation)
+        local ok, reason = prepare()
+        if not ok then return nil, reason end
+        ok, reason = ensure()
+        if not ok then return nil, reason end
+        return withFileLock(path, operation)
+    end
+    return path, prepare, write
+end
+
 -- Build a settings group from a mod ID, group ID and schema.
 -- Validate defaults and select storage before registration.
 function Preferences.define(modId, id, spec)
@@ -560,10 +738,22 @@ function Preferences.define(modId, id, spec)
     elseif type(storage) == "table" and type(storage.read) == "function" and type(storage.apply) == "function" then
         backend = storage
     elseif storage == nil or storage == "local" then
-        local root = os.getenv("LOCALAPPDATA")
+        local root = localProfile()
         if root and root ~= "" then
-            backend = Preferences.file(root .. "/CaretakerKit-" .. fileName(modId) .. "~~" .. fileName(id) .. ".json",
-                jsonCodec(schemaVersion))
+            local codec = jsonCodec(schemaVersion)
+            local legacy = root .. "/CaretakerKit-" .. fileName(modId) .. "~~" .. fileName(id) .. ".json"
+            local path, prepare, write = localLocation(root, "mods/" .. pathComponent(modId),
+                pathComponent(id) .. ".json", legacy, codec.decode)
+            backend = Preferences.file(path, codec)
+            local read, apply = backend.read, backend.apply
+            backend.read = function()
+                local ready, reason = prepare()
+                if not ready then return nil, reason end
+                return read()
+            end
+            backend.apply = function(changes, revision)
+                return write(function() return apply(changes, revision) end)
+            end
         end
     elseif not scoped then
         return nil, "invalid_settings_storage"
@@ -1126,6 +1316,63 @@ local function contextAllows(mode, source, ownsInput)
 end
 
 local Client = { CLIENT_VERSION = CLIENT_VERSION }
+-- Prepare one player-editable file before loading gameplay settings or connecting a host.
+-- Sources are read-only. Return the user path, or nil and a settings error.
+function Client.prepareUserFile(modId, name, options)
+    if options == nil then options = {} end
+    if not identifier(modId) or not identifier(name) or type(options) ~= "table" then
+        return nil, "invalid_settings_path"
+    end
+    -- Keep the author's filename and extension. SDK transaction sidecars share this directory.
+    local lower = name:lower()
+    local extension = lower:match("%.([^.]+)$")
+    if pathComponent(lower) ~= lower or lower:find(".lock.", 1, true)
+        or extension == "bak" or extension == "tmp" or extension == "import" or extension == "lock" then
+        return nil, "invalid_settings_path"
+    end
+    for _, key in ipairs({"legacyPath", "defaultPath"}) do
+        local source = options[key]
+        if source ~= nil and (type(source) ~= "string" or source == "" or source:find("%z")) then
+            return nil, "invalid_settings_path"
+        end
+    end
+    local root = localProfile()
+    if not root or root == "" or root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+    local directory = "mods/" .. pathComponent(modId)
+    local parent = root .. "/CaretakerKit/" .. directory
+    local path = parent .. "/" .. name
+    local function readUserFile(source)
+        local bytes, reason = readFile(source)
+        if bytes and #bytes > MAX_RECORD then return nil, "settings_invalid_file" end
+        return bytes, reason
+    end
+    local current, reason = readUserFile(path)
+    if current then return path end
+    if reason ~= "missing" then return nil, reason end
+    local made, why = ensureLocalDirectory(root, directory, parent)
+    if not made then return nil, why end
+    local prepared, failure = withFileLock(path, function()
+        -- Another mod instance may have initialized the file before we acquired the lock.
+        local sources = {path, path .. ".bak"}
+        if options.legacyPath then
+            sources[#sources + 1] = options.legacyPath
+            sources[#sources + 1] = options.legacyPath .. ".bak"
+        end
+        if options.defaultPath then sources[#sources + 1] = options.defaultPath end
+        for _, source in ipairs(sources) do
+            local bytes, err = readUserFile(source)
+            if bytes then
+                if source == path then return true end
+                return publishCopy(path, bytes)
+            end
+            if err ~= "missing" then return nil, err end
+        end
+        return nil, "missing"
+    end)
+    if prepared then return path end
+    return nil, failure
+end
+
 -- Create storage for an existing file.
 -- Pass client.settingsFile(path, codec) to settings.define as spec.storage.
 -- codec.decode(bytes) returns values and a document. codec.encode(changes, document, values) returns bytes.
@@ -1137,7 +1384,7 @@ function Client.settingsFile(path, codec)
 end
 Client._menuEntry = Entry
 -- Private implementation shared with the packaged host. Consumer mods use connect().
-Client._wire = { read = read, write = write, encode = encode, decode = decode, token = token,
+Client._wire = { localProfile = localProfile, localLocation = localLocation, read = read, write = write, encode = encode, decode = decode, token = token,
     recordCodec = recordCodec, maxBytes = MAX_RECORD,
     -- Read the host's comma-separated button IDs as a set, using the maximum size of a full action page.
     pageButtons = function(ids) return words(ids, MAX_ACTIONS * (MAX_ID_BYTES + 1) - 1) end,

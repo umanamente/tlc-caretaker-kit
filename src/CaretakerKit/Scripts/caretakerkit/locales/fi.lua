@@ -125,6 +125,7 @@ return {
     ["Could not read the previous config."] = "Edellistä konfiguraatiota ei voitu lukea.",
     ["Could not read settings."] = "Asetusten lukeminen epäonnistui.",
     ["Waiting for settings from the loaded game."] = "Odotetaan asetuksia ladatusta pelistä.",
+    ["UE4SS cannot open the Windows profile path in the current character encoding."] = "UE4SS ei voi avata Windows-profiilin polkua nykyisellä merkistökoodauksella.",
     ["Settings storage is unavailable."] = "Asetusten tallennus on käytettävissä.",
     ["Save this world in the game first."] = "Tallenna tämä maailma pelissä ensin.",
     ["The game save and local settings differ."] = "Pelitallennus ja paikalliset asetukset eroavat.",
