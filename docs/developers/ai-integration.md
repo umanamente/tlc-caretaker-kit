@@ -1,6 +1,6 @@
 # Integrate Caretaker Kit as a coding agent
 
-Use this guide to integrate Caretaker Kit SDK 1.0.1 into a UE4SS mod. Work in the mod's own repository. The SDK archive includes the [API reference](api.md), [settings reference](settings-api.md) and [working examples](examples.md).
+Use this guide to integrate Caretaker Kit SDK 1.1.0 into a UE4SS mod. Work in the mod's own repository. The SDK archive includes the [API reference](api.md), [settings reference](settings-api.md) and [working examples](examples.md).
 
 ## Discover what to integrate
 

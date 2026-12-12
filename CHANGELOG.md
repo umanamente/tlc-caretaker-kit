@@ -2,6 +2,11 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## 1.2.0
+
+- organize local settings by mod
+- Bundled SDK: updated to 1.1.0.
+
 ## 1.1.1
 
 - add the Caretaker Kit README banner

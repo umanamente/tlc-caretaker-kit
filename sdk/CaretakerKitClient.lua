@@ -1,4 +1,4 @@
--- CaretakerKitClient 1.0.1
+-- CaretakerKitClient 1.1.0
 -- SPDX-License-Identifier: MIT
 --
 -- Caretaker Kit SDK client for UE4SS mods in The Last Caretaker.
@@ -9,7 +9,7 @@
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
 -- Documentation: SDK/README.md and docs/developers/ in the developer archive.
 
-local CLIENT_VERSION = "1.0.1"
+local CLIENT_VERSION = "1.1.0"
 
 local PREFIX = "CaretakerKit/1/"
 local PROTOCOLS = "1"
