@@ -2,6 +2,11 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## 1.3.0
+
+- show pending game restarts and restore startup values (#2)
+- Bundled SDK: unchanged at 1.1.0.
+
 ## 1.2.0
 
 - organize local settings by mod
