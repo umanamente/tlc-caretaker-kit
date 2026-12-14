@@ -2,6 +2,10 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## Unreleased
+
+- link to Caretaker Kit on Nexus Mods
+
 ## 1.3.0
 
 - show pending game restarts and restore startup values (#2)
