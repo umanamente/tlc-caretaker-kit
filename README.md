@@ -32,6 +32,8 @@ For changes to the framework itself, see the [repository instructions](AGENTS.md
 
 In **Mod Settings**, switches show your selection immediately. **Changed** marks draft edits. **OK** applies them, **Cancel** closes the window and **Revert** discards edits while keeping it open. The wheel editor uses the same controls for the layout, colors and mouse selection.
 
+**Game restart required** appears above **Mod Settings** and inside the window when saved changes need a restart. Select the notice to compare [startup and saved values](docs/players/installation.md#changes-that-need-a-restart) across mods, open a field or restore one or all startup values.
+
 For schema-based settings, **Reset** restores a field's default in the draft. Demo Alpha saves its preferences as JSON in the Windows user profile. Beacon Log uses its own INI file. For background writes the menu displays **Saving…** until the mod confirms.
 
 From the title or pause menu, open **Mod Settings → Caretaker Kit → Open settings**. Choose 4, 8 or 12 slots. Dragging dims the source and adds a dashed outline. A badge follows the pointer and the destination previews the icon, label and color. Release to move, or press **Esc** to cancel. Two occupied slots swap.

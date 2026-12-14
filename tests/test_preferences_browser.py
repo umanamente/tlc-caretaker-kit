@@ -2,7 +2,7 @@
 import unittest
 from urllib.parse import unquote
 
-from test_prototype import ROOT, Engine, payload
+from test_prototype import CLIENT, ROOT, Engine, payload
 from test_wheel_view import chromium_binary
 
 try:
@@ -34,6 +34,112 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.add_script_tag(content=self.package[prefix + "shortcut.js"].decode())
         page.add_script_tag(content=self.package[prefix + "mods.js"].decode())
         return page
+
+    def test_restart_review_preserves_drafts_and_restores_multiple_mods_on_ok(self):
+        page = self.open_page()
+        page.set_default_timeout(2500)
+        page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/mods.css"].decode())
+        page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/game_input.css"].decode())
+        group = dict(id="demo/a",mod="demo",label="Display",modName="Demo",status="ready",version="1.2.3",
+                     fields=[dict(id="demo/a/night",label="Night",type="boolean",value=True,defaultValue=True,
+                                  restart=True,restartFrom="false",tags="debug"),
+                             dict(id="demo/a/mode",label="Mode",type="enum",value="low",defaultValue="low",
+                                  restart=True,restartFrom="high",options=[dict(id="low",label="Low"),dict(id="high",label="High")]),
+                             dict(id="demo/a/live",label="Live",type="boolean",value=False,defaultValue=False)])
+        second = dict(id="other/b",mod="other",label="More",status="ready",version="4.5.6",
+                      fields=[dict(id="other/b/name",label="<Name>",type="string",value="abc",defaultValue="abc",
+                                   restart=True,restartFrom="")])
+        model = dict(actions=[],preferences=[group,second],initialMod="demo",visibility={})
+        page.evaluate("m => ckModsUpdate(m)",model)
+        notice = page.locator("#restart-notice")
+        self.assertEqual(notice.locator(".restart-count").inner_text(),"3")
+        self.assertFalse(page.get_by_role("switch",name="Night").count())
+        page.get_by_role("switch",name="Live").click()
+        notice.click()
+        self.assertEqual(page.locator(".restart-before").all_text_contents(),["Выкл.","High",'""'])
+        self.assertEqual(page.locator(".restart-after").all_text_contents(),["Вкл.","Low","abc"])
+        self.assertEqual(page.locator(".restart-group").all_text_contents(),["Demo · Display", "More"])
+        page.locator(".restart-jump").first.click()
+        self.assertTrue(page.get_by_role("switch",name="Night").evaluate("n=>n===document.activeElement"))
+        self.assertTrue(page.get_by_role("switch",name="Live").is_checked())
+        self.assertFalse(page.locator(".field-filters input").first.is_checked())
+        notice.click()
+        page.locator(".restart-one").first.click()
+        self.assertTrue(page.locator(".restart-one").first.is_disabled())
+        self.assertEqual(notice.locator(".restart-count").inner_text(),"3")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.locator(".restart-jump").count())
+        self.assertEqual(page.title(),"CKM|ready")
+        notice.click()
+        page.locator("#restore-startup").click()
+        self.assertTrue(page.locator("#restore-startup").is_disabled())
+        page.locator("#defaults").click()
+        self.assertTrue(page.locator("#restore-startup").is_enabled())
+        self.assertEqual(notice.locator(".restart-count").inner_text(),"3")
+        page.locator("#mod-demo").click()
+        page.get_by_role("switch",name="Live").click()
+        notice.click()
+        page.locator("#restore-startup").click()
+        page.locator("#apply").click()
+        self.assertEqual(set(unquote(page.title().split("|")[-1]).split(",")),{
+            "demo/a/night:1.2.3:false","demo/a/mode:1.2.3:high","other/b/name:4.5.6:","demo/a/live:1.2.3:true"})
+        self.assertTrue(notice.is_disabled())
+        page.evaluate('ckModsResult(1,false,"Failed")')
+        self.assertEqual(notice.locator(".restart-count").inner_text(),"3")
+        self.assertTrue(page.locator("#apply").is_enabled())
+        for field in group["fields"][:2]:
+            field["value"] = False if field["type"] == "boolean" else "high"
+            field["restartFrom"] = None
+        page.evaluate("m => ckModsUpdate(m)",model)
+        self.assertEqual(notice.locator(".restart-count").inner_text(),"1")
+        second["fields"][0].update(value="",restartFrom=None)
+        page.evaluate("m => ckModsUpdate(m)",model)
+        self.assertTrue(notice.is_hidden())
+        self.assertTrue(page.get_by_role("switch",name="Live").is_checked())
+
+    def test_restart_entry_to_browser_to_sdk_and_back(self):
+        engine = Engine()
+        host = engine.host(features="settings.1.define,settings.2.fields")
+        lua = engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute("""
+            mod=assert(sdk.connect({modId="test",modName="Test",modVersion="1.0.0"}))
+            saved={radius=35}
+            prefs=assert(mod.settings.define("group",{label="Range",storage={
+                read=function() return saved end,
+                apply=function(delta) saved.radius=delta.radius;return true end
+            },fields={{id="radius",type="number",unit="meter",default=50,label="Radius",restart=true}}}))
+        """)
+        engine.ticks()
+        host.execute("""
+            local Settings=require("caretakerkit.mod_settings")
+            menu={service=service,_close=function() closed=true end}
+            screen={name="title",showRestarts=true}
+            view=setmetatable({browser={ExecuteJavascript=function(_,js) last=js end}},Settings)
+            function update() view:update(menu,screen); return last end
+        """)
+        lua.execute('assert(prefs:set("radius",50))')
+        engine.ticks()
+        page = self.open_page("en")
+        page.set_default_timeout(2500)
+        page.evaluate(host.globals().update())
+        self.assertEqual(page.locator("#mod-title").inner_text(),"After restart")
+        self.assertEqual(page.locator(".restart-before").inner_text(),"35 m")
+        self.assertEqual(page.locator(".restart-after").inner_text(),"50 m")
+        page.locator("#restore-startup").click()
+        self.assertEqual(lua.eval('prefs:get("radius")'),(50,"ready"))
+        page.locator("#apply").click()
+        _,seq,cmd,_,payload_text = page.title().split("|")
+        self.assertEqual(cmd,"apply")
+        host.globals().value = unquote(payload_text)
+        host.execute(f'view:command(menu,screen,{int(seq)},"apply","",value); view:applyNext(menu,screen)')
+        engine.ticks()
+        host.execute("view:applyNext(menu,screen); view:applyNext(menu,screen)")
+        self.assertTrue(host.globals().closed)
+        self.assertEqual(lua.eval('prefs:get("radius")'),(35,"ready"))
+        self.assertEqual(host.eval("service.restartCount"),0)
+        page.evaluate(host.globals().update())
+        self.assertTrue(page.locator("#restart-notice").is_hidden())
 
     def test_filter_icons_always_visible_and_counts_by_category(self):
         page = self.open_page("ru")

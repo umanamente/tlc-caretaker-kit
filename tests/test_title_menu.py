@@ -394,6 +394,52 @@ class TitleMenuTests(unittest.TestCase):
             assertStockLayout()
         """)
 
+    def test_restart_notice_tracks_count_language_focus_and_one_shot_navigation(self):
+        self.lua.execute("""
+            local title, canvas = stockScreen('BP_VoyageMainMenu_C', 1)
+            local pause = stockScreen('BP_VoyageInGameMenu_C', 1)
+            local catalog = stockScreen('BP_VoyageModsMenu_C', 0)
+            tick()
+            local state = menu.screens[title:GetAddress()]
+            assert(not state.restartEntry)
+            menu.service.restartCount = 3
+            tick()
+            for _,screen in ipairs({title,pause,catalog}) do
+                local s = assert(menu.screens[screen:GetAddress()])
+                local notice = assert(s.restartEntry)
+                assert(notice:GetParent() == s.entry:GetParent())
+                assert(notice.Slot.Position.Y < s.entry.Slot.Position.Y - s.entry.Slot.Size.Y)
+                assert(notice.ButtonText.Text == 'Требуется перезапуск игры' and s.restartNumber.Text == '3')
+                assert(notice.ButtonText.Font.Size < 18 and notice.visibility == 0)
+            end
+            local notice = state.restartEntry
+            assert(#canvas.children == 3)
+            click(notice)
+            local browser = browserReady(state)
+            assert(browser.lastModel:find('"showRestarts":true',1,true))
+            closeBrowser(state)
+            click(state.entry)
+            browser = browserReady(state)
+            assert(browser.lastModel:find('"showRestarts":false',1,true))
+            closeBrowser(state)
+            language = 'en'
+            menu.service.restartCount = 1
+            tick()
+            assert(state.restartEntry == notice and state.restartNumber.Text == '1')
+            assert(notice.ButtonText.Text == 'Game restart required')
+            notice.Button:SetUserFocus(pc)
+            menu.service.restartCount = 0
+            tick()
+            assert(notice.visibility == 1 and focused == state.entry.Button)
+            click(notice)
+            assert(not state.panel)
+            menu.service.restartCount = 2
+            tick()
+            assert(notice.visibility == 0 and #canvas.children == 3)
+            menu:stop()
+            assert(#canvas.children == 1 and not next(menu.callbacks))
+        """)
+
     def test_title_content_and_interaction_states_follow_native_button(self):
         self.lua.execute("""
             local screen = stockScreen('BP_VoyageMainMenu_C', 2)

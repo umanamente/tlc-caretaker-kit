@@ -567,10 +567,68 @@ class PreferencesTest(unittest.TestCase):
         ''')
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["schemaVersion"], 2)
 
-    def async_consumer(self):
+    def test_restart_diff_uses_first_ready_values_before_opening_and_survives_reconnect(self):
+        host = self.engine.host(features="settings.1.define,settings.2.fields")
         lua = self.consumer()
         lua.execute('''
+            spec.fields[1].restart, spec.fields[3].restart = true, true
+            values = {enabled=false, text=""}
+            spec.storage = {
+                read=function() if available then return values end return nil, "settings_loading" end,
+                apply=function(changes)
+                    if reject then return nil, "settings_write_failed" end
+                    for k,v in pairs(changes) do values[k]=v end
+                    return true
+                end
+            }
+            prefs = assert(api.settings.define("general", spec))
+        ''')
+        self.engine.ticks()
+        host.execute('''
+            local Settings = require("caretakerkit.mod_settings")
+            view = setmetatable({browser={ExecuteJavascript=function(_,js) lastScript=js end}},Settings)
+            screen,menu = {name="title"},{service=service}
+        ''')
+
+        def expect(count):
+            self.engine.ticks()
+            self.assertEqual(host.eval("service.restartCount"), count)
+
+        self.assertEqual(host.eval("service.restartCount"), 0)
+        lua.execute("available=true; assert(prefs:reload())")
+        expect(0)
+        lua.execute('reject=true; assert(not prefs:set("enabled",true))')
+        expect(0)
+        lua.execute('reject=false; assert(prefs:apply({enabled=true,text="abc",number=2}))')
+        expect(2)
+        fields = self.browser_model(host)["preferences"][0]["fields"]
+        self.assertEqual([f["restartFrom"] for f in fields], ["false", None, "", None])
+        self.assertEqual([f["value"] for f in fields], [True, 2, "abc", "auto"])
+        lua.execute('assert(prefs:set("text","def"))')
+        expect(2)
+        lua.execute('assert(prefs:set("enabled",false))')
+        expect(1)
+        lua.execute("prefs:unregister()")
+        expect(0)
+        lua.execute('prefs=assert(api.settings.define("general",spec))')
+        expect(1)
+        lua.execute('assert(prefs:set("text",""))')
+        expect(0)
+        lua.execute('assert(prefs:set("text","next run"))')
+        expect(1)
+        self.engine.stop_host(host)
+        host = self.engine.host(features="settings.1.define,settings.2.fields")
+        expect(0)
+        lua.execute('assert(prefs:set("text",""))')
+        expect(1)
+        self.assertEqual(host.eval('service.clients["test.preferences"].settings.general.byId.text.restartFrom'), "next run")
+
+    def async_consumer(self, restart=False):
+        lua = self.consumer()
+        lua.globals().restart = restart
+        lua.execute('''
             committed, writes = {}, 0
+            spec.fields[2].restart = restart
             spec.async = true
             spec.storage = {
                 read = function() return committed end,
@@ -586,11 +644,12 @@ class PreferencesTest(unittest.TestCase):
 
     def test_async_waits_for_authoritative_receipt_and_reports_progress_once(self):
         host = self.engine.host(features="settings.1.define,settings.1.async")
-        lua = self.async_consumer()
+        lua = self.async_consumer(restart=True)
         self.engine.ticks()
         self.queue_async(host)
         self.engine.ticks()
         self.assertEqual(host.globals().progressCount, 1)
+        self.assertEqual(host.eval("service.restartCount"), 0)
         self.assertIsNone(host.globals().status)
         self.engine.now += 4
         self.engine.ticks()
@@ -606,6 +665,7 @@ class PreferencesTest(unittest.TestCase):
         self.engine.ticks()
         self.assertEqual((host.globals().status, host.globals().progressCount, lua.globals().writes), ("ok", 1, 1))
         self.assertEqual(host.eval('service.clients["test.preferences"].settings.general.byId.number.value'), "0")
+        self.assertEqual(host.eval("service.restartCount"), 1)
 
     def test_async_timeout_does_not_replay_and_old_host_sees_only_sync_settings(self):
         old_host = self.engine.host(features="settings.1.define")
@@ -749,6 +809,52 @@ class ScopedPreferencesTest(unittest.TestCase):
     def switch(self, profile, world, slot):
         self.host.globals().loadWorld(profile, world, slot)
         self.engine.ticks()
+
+    def test_restart_baselines_are_isolated_by_profile_and_world(self):
+        self.lua.execute('''
+            spec.fields[3].restart = true
+            spec.storage, spec.scope = "mirrored", "profile"
+            profile = assert(api.settings.define("profile",spec))
+            spec.scope = "world"
+            worldPrefs = assert(api.settings.define("world",spec))
+        ''')
+        self.engine.ticks()
+        self.switch("A", "first", "manual")
+        self.change("worldPrefs", "first world")
+        self.change("profile", "first account")
+        self.assertEqual(self.host.eval("service.restartCount"), 2)
+        self.host.globals().gameSave("manual", True, False)
+        self.switch("A", "second", "second")
+        self.assertEqual(self.host.eval("service.restartCount"), 1)
+        self.switch("B", "first", "manual")
+        self.assertEqual(self.host.eval("service.restartCount"), 0)
+        self.switch("A", "first", "manual")
+        self.assertEqual(self.host.eval("service.restartCount"), 2)
+        self.change("worldPrefs", "sample")
+        self.change("profile", "sample")
+        self.assertEqual(self.host.eval("service.restartCount"), 0)
+
+    def test_unrelated_registration_cannot_seed_a_new_profile_with_stale_values(self):
+        self.lua.execute('''
+            spec.fields[3].restart = true
+            spec.storage, spec.scope = "mirrored", "profile"
+            profile = assert(api.settings.define("profile",spec))
+        ''')
+        self.engine.ticks()
+        self.change("profile", "old profile")
+        self.assertEqual(self.host.eval("service.restartCount"), 1)
+        self.host.globals().loadWorld("B", "second", "manual")
+        self.host.execute("tick()")
+        # Delay the settings provider while another mod joins.
+        other = self.engine.demo("Beta")
+        for _ in range(5):
+            other.execute("tick()")
+            self.host.execute("tick()")
+        self.assertEqual(self.host.eval("service.restartCount"), 0)
+        self.engine.ticks()
+        self.assertEqual(self.host.eval("service.restartCount"), 0)
+        self.change("profile", "new profile")
+        self.assertEqual(self.host.eval('service.clients["test.preferences"].settings.profile.byId.text.restartFrom'), "sample")
 
     def test_paused_world_group_is_skipped_by_save_broker_until_retry(self):
         self.host.execute('''

@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Peli on käynnistettävä uudelleen",
+    ["Show changes"] = "Näytä muutokset",
+    ["Back to settings"] = "Takaisin asetuksiin",
+    ["At launch"] = "Käynnistettäessä",
+    ["After restart"] = "Uudelleenkäynnistyksen jälkeen",
+    ["Setting"] = "Asetus",
+    ["Restore startup value"] = "Palauta käynnistyshetken arvo",
+    ["Restore startup values"] = "Palauta käynnistyshetken arvot",
+    ["Restore on OK"] = "Palautetaan OK-painikkeella",
     ["Show all matches"] = "Näytä kaikki päällekkäisyydet",
     ["Possible match"] = "Mahdollinen päällekkäisyys",
     ["Expected match"] = "Odotettu päällekkäisyys",

@@ -122,6 +122,7 @@ local function settingsModel(service, previewGroups)
                 ',"value":', json(typedValue(field, field.value)), ',"unit":', str(field.unit), ',"hint":', str(field.hint),
                 ',"min":', json(tonumber(field.min)), ',"max":', json(tonumber(field.max)),
                 ',"step":', json(tonumber(field.step)), ',"restart":', field.restart == "1" and "true" or "false",
+                ',"restartFrom":', str(field.restartFrom),
                 ',"language":', field.language == "1" and "true" or "false", ',"widget":', str(field.widget), ',"description":', str(field.description), ',"tags":', str(field.tags),
                 ',"alwaysVisible":', field.alwaysVisible == "1" and "true" or "false",
                 ',"integer":', field.integer == "1" and "true" or "false", ',"multiple":', field.multiple == "1" and "true" or "false",
@@ -129,7 +130,7 @@ local function settingsModel(service, previewGroups)
             })
         end
         rows[#rows + 1] = table.concat({
-            '{"mod":', str(group.client.id), ',"label":', str(group.label), ',"status":', str(group.status),
+            '{"mod":', str(group.client.id), ',"modName":', str(group.client.name), ',"label":', str(group.label), ',"status":', str(group.status),
             ',"id":', str(group.fullId), ',"modVersion":', str(group.client.modVersion),
             ',"canPause":', group.client.features["settings.2.pausePolling"] and "true" or "false",
             ',"scope":', str(group.scope), ',"persistence":', str(group.persistence),
@@ -192,6 +193,7 @@ local function model(menu, state)
     return '{"context":' .. str(state.name == "pause" and "game" or "title") .. ',"kitVersion":' .. str(menu.service.config.version)
         .. ',"kitLanguage":' .. str(Locale.preference) .. ',"gameLanguage":' .. str(Locale.gameLanguage)
         .. ',"visibility":{' .. table.concat(visible,",") .. '},"initialMod":' .. str(state.initialMod) .. ',"draft":' .. str(state.modsDraft)
+        .. ',"showRestarts":' .. (state.showRestarts and "true" or "false")
         .. ',"opening":' .. str(menu.service.openingChord and menu.service:openingChord() or "F1")
         .. ',"actions":[' .. table.concat(rows, ",") .. '],"preferences":[' .. preferences
         .. '],"icons":{' .. table.concat(icons, ",") .. '},"compatibility":['
@@ -303,6 +305,7 @@ end
 
 function Settings:update(menu, state)
     self.browser:ExecuteJavascript("window.ckModsUpdate(" .. model(menu, state) .. ")")
+    state.showRestarts = nil
     self.serviceRevision = menu.service.modelRevision
 end
 

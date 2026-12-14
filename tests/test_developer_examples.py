@@ -274,6 +274,27 @@ class DeveloperExamplesTest(unittest.TestCase):
                     self.assertIn("ShowRange=true", (self.profile / "CaretakerKit/mods/example.beacon-log/config.ini").read_text())
                 lua.execute("ModRef.OnUnload()")
 
+    def test_restart_field_example_keeps_running_snapshot(self):
+        doc = (self.root / "docs/developers/settings-api.md").read_text(encoding="utf-8")
+        section = doc.split("### Settings that need a game restart")[1].split("## Settings registration")[0]
+        snippet, = re.findall(r"```lua\n(.+?)\n```", section, re.DOTALL)
+        lua = self.sandbox("BeaconLog")
+        lua.execute('''
+            local sdk = require("beacon_log.vendor.CaretakerKitClient")
+            mod = assert(sdk.connect({modId="example.startup",modVersion="1.0.0"}))
+        ''')
+        lua.execute(snippet + "\nfunction running() return lightsAtLaunch end; prefs=startup")
+        self.assertIs(lua.eval("running()"), False)
+        host = self.engine.host(features="settings.1.define")
+        self.engine.ticks()
+        lua.execute('assert(prefs:set("extraLights",true))')
+        self.engine.ticks()
+        self.assertIs(lua.eval("running()"), False)
+        self.assertEqual(host.eval("service.restartCount"), 1)
+        lua.execute('assert(prefs:set("extraLights",false))')
+        self.engine.ticks()
+        self.assertEqual(host.eval("service.restartCount"), 0)
+
     def test_author_links_resolve_in_both_layouts(self):
         guides = [path.relative_to(ROOT).as_posix() for path in (ROOT / "docs/developers").rglob("*.md")]
         guides += ["README.md", "AGENTS.md", "docs/maintainers/README.md", "sdk/README.md"]

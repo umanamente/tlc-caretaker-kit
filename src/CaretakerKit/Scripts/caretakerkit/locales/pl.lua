@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Wymagany restart gry",
+    ["Show changes"] = "Pokaż zmiany",
+    ["Back to settings"] = "Wróć do ustawień",
+    ["At launch"] = "Przy uruchomieniu",
+    ["After restart"] = "Po ponownym uruchomieniu",
+    ["Setting"] = "Ustawienie",
+    ["Restore startup value"] = "Przywróć wartość z uruchomienia gry",
+    ["Restore startup values"] = "Przywróć wartości z uruchomienia gry",
+    ["Restore on OK"] = "Przywrócenie po wybraniu OK",
     ["Show all matches"] = "Pokaż wszystkie zbieżności",
     ["Possible match"] = "Możliwa zbieżność",
     ["Expected match"] = "Oczekiwana zbieżność",

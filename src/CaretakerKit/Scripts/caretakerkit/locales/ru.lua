@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Требуется перезапуск игры",
+    ["Show changes"] = "Показать список",
+    ["Back to settings"] = "К параметрам",
+    ["At launch"] = "При запуске",
+    ["After restart"] = "После перезапуска",
+    ["Setting"] = "Параметр",
+    ["Restore startup value"] = "Вернуть значение при запуске",
+    ["Restore startup values"] = "Вернуть как при запуске",
+    ["Restore on OK"] = "Откат после «ОК»",
     ["Show all matches"] = "Показать все совпадения",
     ["Possible match"] = "Возможное совпадение",
     ["Expected match"] = "Ожидаемое совпадение",

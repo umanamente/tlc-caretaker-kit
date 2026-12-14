@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Spelet måste startas om",
+    ["Show changes"] = "Visa ändringar",
+    ["Back to settings"] = "Tillbaka till inställningarna",
+    ["At launch"] = "Vid start",
+    ["After restart"] = "Efter omstart",
+    ["Setting"] = "Inställning",
+    ["Restore startup value"] = "Återställ värdet vid start",
+    ["Restore startup values"] = "Återställ värdena vid start",
+    ["Restore on OK"] = "Återställs med OK",
     ["Show all matches"] = "Visa alla överlappningar",
     ["Possible match"] = "Möjlig överlappning",
     ["Expected match"] = "Förväntad överlappning",

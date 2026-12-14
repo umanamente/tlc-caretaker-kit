@@ -30,7 +30,8 @@ end
 
 function Service.new(wire, config)
     return setmetatable({ wire = wire, config = config, clients = {}, actions = {}, actionOrder = {},
-        wheelLayout = config.wheelLayout, overrides = {}, modelRevision = 0, nextCommand = 0 }, Service)
+        wheelLayout = config.wheelLayout, overrides = {}, modelRevision = 0, nextCommand = 0,
+        restartBaselines = {}, restartCount = 0 }, Service)
 end
 
 local function initials(label)
@@ -167,6 +168,49 @@ local function clientModel(wire, current, id, packet, protocol, features, offere
     return entry
 end
 
+-- Keep the first authoritative value for this run, independent of menu, language,
+-- client registration and group revisions. Preview packets never reach this path.
+function Service:_trackRestarts(previous)
+    local count = 0
+    local saves = self.config.saves
+    for _, entry in pairs(self.clients) do
+        local prior = previous[entry.id]
+        for _, group in pairs(entry.settings) do
+            local context = ""
+            if group.scope then
+                local published = saves and saves.published[group.fullId]
+                context = published and published.restartContext
+                -- While the SDK is catching up after travel, an unrelated roster
+                -- change can rescan a packet that still belongs to the old save.
+                -- Only a new group revision can belong to the new context.
+                local old = prior and prior.owner == entry.owner and prior.settings[group.id]
+                if old and old.gen == group.gen and old.revision == group.revision then
+                    group.restartContext = old.restartContext
+                    if context ~= group.restartContext then context = nil end
+                else
+                    group.restartContext = context
+                end
+            end
+            for _, field in ipairs(group.fields) do
+                field.restartFrom = nil
+                if context and group.status == "ready" and field.restart == "1" and field.value ~= nil then
+                    local baseline = self.restartBaselines[context] or {}
+                    self.restartBaselines[context] = baseline
+                    local key = group.fullId .. "/" .. field.id .. ":" .. field.type
+                    local first = baseline[key]
+                    if first == nil then
+                        baseline[key] = field.value
+                    elseif first ~= field.value and (field.type ~= "number" or tonumber(first) ~= tonumber(field.value)) then
+                        field.restartFrom = first
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+    self.restartCount = count
+end
+
 function Service:_scan()
     local wire = self.wire
     local roster = wire.read("roster") or {}
@@ -198,7 +242,9 @@ function Service:_scan()
             for _, request in ipairs(old.queue) do finish(request, "consumer_disconnected") end
         end
     end
+    local previous = self.clients
     self.clients = nextClients
+    if changed then self:_trackRestarts(previous) end
     return changed
 end
 

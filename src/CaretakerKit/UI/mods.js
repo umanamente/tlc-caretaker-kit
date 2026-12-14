@@ -22,6 +22,7 @@
   let data, pending, sequence = 0;
   let modId, page = "settings";
   let displayedMod, displayedPage;
+  let beforeRestartPage = "settings", revealedField;
   const modList = () => [kit, ...Array.from(new Set([...data.actions, ...data.preferences].map(row => row.mod)), id => ({
     id, label: known[id]?.label ?? data.actions.find(action => action.mod === id)?.page
       ?? data.preferences.find(group => group.mod === id)?.label ?? id,
@@ -85,6 +86,8 @@
     byId("close").disabled = byId("cancel").disabled = Boolean(pending);
     byId("apply").disabled = Boolean(pending) || hasInvalidDraft() || (drafts.size > 0 && !available);
     byId("defaults").disabled = Boolean(pending) || drafts.size === 0;
+    restartNotice.disabled = Boolean(pending);
+    if (pending) restoreAll.disabled = true;
     byId("defaults").title = ckText("Discard changes in all sections");
     byId("dirty-count").textContent = drafts.size ? ckText("Changed settings: ") + drafts.size
       + (held ? " · " + ckText("Edits on hold: {0}",held) : "") : "";
@@ -653,10 +656,122 @@
     return {root,set,focus:() => root.querySelector("input:not([hidden]),select,button,textarea")?.focus()};
   }
   function visibleSetting(field, hidden) {
-    if (field.alwaysVisible) return true;
+    if (field.alwaysVisible || field.id === revealedField) return true;
     const blocked = fieldTags(field).filter(tag => !data.visibility?.[tag]);
     for (const tag of blocked) hidden.set(tag, (hidden.get(tag) || 0) + 1);
     return blocked.length === 0;
+  }
+  function fieldValue(field, value) {
+    const choices = field.options || [];
+    let text;
+    if (field.multiple) {
+      const selected = String(value).split(",").filter(Boolean);
+      text = selected.map(id => choices.find(o => o.id === id)?.label ?? id).join(", ") || ckText("None");
+    } else {
+      text = choices.find(o => equalValue(field,o.id,value))?.label;
+      if (text == null && field.type === "boolean") text = ckText(String(value) === "true" ? "On" : "Off");
+      if (text == null && field.widget === "quantity" && value === "all") text = ckText("All");
+      if (text == null) text = value === "" ? '""' : String(value);
+    }
+    return [text,field.unit === "meter" ? ckText("m") : field.unit].filter(Boolean).join(" ");
+  }
+  function restartChanges() {
+    const changes = [];
+    for (const group of data.preferences) {
+      if (group.status !== "ready") continue;
+      for (const field of group.fields) {
+        if (field.restart && field.restartFrom != null) changes.push({group,field});
+      }
+    }
+    return changes;
+  }
+  function toggleRestarts() {
+    if (pending) return;
+    if (page === "restart") select(modId,beforeRestartPage);
+    else {
+      beforeRestartPage = page;
+      select(modId,"restart");
+    }
+  }
+  const restartNotice = button("","restart-notice","restart-notice",toggleRestarts);
+  const restartCount = element("span","restart-count");
+  const restartLink = element("span","restart-link");
+  const restartMark = element("span","restart-mark","↻");
+  restartMark.setAttribute("aria-hidden","true");
+  restartNotice.hidden = true;
+  restartNotice.setAttribute("aria-controls","fields");
+  restartNotice.append(restartMark,element("span","",ckText("Game restart required")),restartCount,restartLink);
+  byId("settings").querySelector(".topbar").after(restartNotice);
+  const restoreAll = button(ckText("Restore startup values"),"button restart-restore","restore-startup",
+    () => restoreStartup(restartChanges()));
+  restoreAll.hidden = true;
+  byId("mod-title").after(restoreAll);
+
+  function jumpToSetting({group,field}) {
+    if (pending) return;
+    // Reveal just this row until the player navigates away. Keep global filters intact.
+    modId = group.mod;
+    page = "settings";
+    revealedField = field.id;
+    render();
+    const row = byId("field-" + field.id);
+    row?.scrollIntoView({block:"center"});
+    row?.querySelector(".preference-editor :is(input:not([hidden]),select,button,textarea)")?.focus({preventScroll:true});
+  }
+  function canRestore({group,field}) {
+    const edit = drafts.get(field.id);
+    return (!edit || (edit.before === group.version && !equalValue(field,edit.target,field.restartFrom))) &&
+      !issue(field,String(field.restartFrom));
+  }
+  function restoreStartup(changes) {
+    if (pending) return;
+    for (const {group,field} of changes.filter(canRestore)) {
+      drafts.set(field.id,{before:group.version,saved:field.value,target:String(field.restartFrom)});
+    }
+    status();
+    render();
+    byId("apply").focus({preventScroll:true});
+  }
+  function showRestarts(host,tabs,changes) {
+    const header = element("div","restart-grid restart-heading");
+    header.append(element("span","",ckText("Setting")),element("span","",ckText("At launch")),
+      element("span","",ckText("After restart")));
+    host.append(header);
+    let previous;
+    for (const item of changes) {
+      const {group,field} = item;
+      if (previous !== group) {
+        const mod = tabs.find(tab => tab.id === group.mod);
+        const name = group.modName || mod?.label || group.mod;
+        const heading = element("h3","restart-group");
+        const mark = icon(mod?.icon);
+        if (mark) heading.append(mark);
+        heading.append(document.createTextNode(name === group.label ? name : name + " · " + group.label));
+        host.append(heading);
+        if (group.scope) host.append(element("div","hint",[group.scope === "world" ? ckText("This world") :
+          ckText("Profile"),persistenceText[group.persistence]].filter(Boolean).join(" · ")));
+        previous = group;
+      }
+      const row = element("div","restart-item");
+      const jump = button("","restart-grid restart-jump","jump-"+field.id,() => jumpToSetting(item));
+      jump.disabled = Boolean(pending);
+      const label = element("span","restart-name",field.label);
+      const edit = drafts.get(field.id);
+      if (edit) {
+        const restoring = edit.before === group.version && equalValue(field,edit.target,field.restartFrom);
+        label.append(element("span","hint",restoring ? ckText("Restore on OK") : ckText("Changed")));
+      }
+      const from = fieldValue(field,field.restartFrom), to = fieldValue(field,field.value);
+      jump.append(label,element("span","restart-before",from),element("span","restart-after",to));
+      jump.title = ckText("Settings") + " · " + field.label;
+      const restore = button("↶","button restart-one","restore-"+field.id,() => restoreStartup([item]));
+      restore.title = ckText("Restore startup value") + " · " + field.label;
+      restore.setAttribute("aria-label",restore.title);
+      restore.disabled = Boolean(pending) || !canRestore(item);
+      row.append(jump,restore);
+      host.append(row);
+    }
+    restoreAll.disabled = Boolean(pending) || !changes.some(canRestore);
   }
   function showPreferences(host, group, hidden) {
     const fields = group.fields.filter(field => visibleSetting(field, hidden));
@@ -683,8 +798,13 @@
       let current = edit?.target ?? (field.value == null ? "" : String(field.value));
       const disabled = Boolean(pending);
       const editor = preferenceEditor(field,disabled,value => update(value));
-      const hint = [field.hint,field.restart && ckText("Takes effect after restart.")].filter(Boolean).join(" · ");
+      const hint = [field.hint,field.restart && field.restartFrom == null && ckText("Takes effect after restart.")].filter(Boolean).join(" · ");
       const box = row(host,field.label,editor.root,hint);
+      box.id = "field-" + field.id;
+      box.classList.toggle("restart-destination",field.id === revealedField);
+      if (field.restartFrom != null) {
+        box.firstChild.append(element("span","hint restart-saved","↻ " + ckText("At launch") + " · " + fieldValue(field,field.restartFrom)));
+      }
       box.classList.add("preference-row");
       box.classList.toggle("wide-choices",editor.root.classList.contains("field-choices") && field.options.length > 3);
       const controls = box.querySelector(".control"), title = box.querySelector(".row-title");
@@ -693,9 +813,7 @@
       const error = element("span","field-error");error.setAttribute("role","alert");controls.after(error);
       let conflictNote, keepDraft;
       const reset = button("↶","button field-reset",null,() => { update(String(field.defaultValue)); editor.focus(); });
-      const defaultLabel = field.multiple ? (field.options || []).filter(o => String(field.defaultValue).split(",").includes(o.id)).map(o => o.label).join(", ") || ckText("None") : field.options?.find(o => equalValue(field,o.id,field.defaultValue))?.label ??
-        (field.type==="boolean" ? ckText(field.defaultValue ? "On" : "Off") : String(field.defaultValue));
-      reset.title=ckText("Default") + " · " + [defaultLabel,field.unit === "meter" ? ckText("m") : field.unit].filter(Boolean).join(" ");
+      reset.title=ckText("Default") + " · " + fieldValue(field,field.defaultValue);
       reset.setAttribute("aria-label",ckText("Reset · ")+field.label);
       controls.append(reset);
       function mark() {
@@ -774,6 +892,15 @@
   function render() {
     const focus = document.activeElement?.id;
     const tabs = modList();
+    const changes = restartChanges();
+    if (!changes.length && page === "restart") page = beforeRestartPage;
+    const reviewing = page === "restart";
+    restoreAll.hidden = !reviewing;
+    restoreAll.parentElement.classList.toggle("restart-review",reviewing);
+    restartNotice.hidden = !changes.length;
+    restartNotice.setAttribute("aria-expanded",String(reviewing));
+    restartCount.textContent = String(changes.length);
+    restartLink.textContent = reviewing ? ckText("Back to settings") : ckText("Show changes");
     const mod = tabs.find(item => item.id === modId) || tabs[0];
     const cache = previews.get(mod.id);
     const preview = cache && drafts.get(cache.field)?.target === cache.language &&
@@ -788,7 +915,7 @@
     const menu = byId("mods"), sections = byId("sections"), host = byId("fields");
     const scrollTop = displayedMod === modId && displayedPage === page ? host.scrollTop : 0;
     displayedMod = modId; displayedPage = page;
-    byId("mod-title").textContent = mod.label;
+    byId("mod-title").textContent = reviewing ? ckText("After restart") : mod.label;
     menu.replaceChildren(...tabs.map(item => {
       const node = button("", "mod", "mod-"+item.id, () => select(item.id,"settings"));
       const slot = element("span","mod-icon-slot");
@@ -796,9 +923,10 @@
       const mark = icon(item.icon);
       if (mark) slot.append(mark);
       node.append(slot,element("span","mod-label",item.label));
-      if (mod.id === item.id) node.setAttribute("aria-current","page");
+      if (!reviewing && mod.id === item.id) node.setAttribute("aria-current","page");
       return node;
     }));
+    sections.hidden = reviewing;
     sections.replaceChildren(section("settings",mod.settings));
     if (mod.id === kit.id) {
       const tab = section("external",ckText("Other mods’ hotkeys"));
@@ -828,7 +956,8 @@
       icon.setAttribute("aria-hidden","true");
       caption.append(check,icon,document.createTextNode(tagLabel(tag)));filters.append(caption);
     }
-    if (page === "external" && mod.id === kit.id) externalHotkeys(host, expanded);
+    if (reviewing) showRestarts(host,tabs,changes);
+    else if (page === "external" && mod.id === kit.id) externalHotkeys(host, expanded);
     else if (page === "compatibility") showCompatibility(host);
     else if (mod.id === kit.id) wheel(host);
     else if (page === "settings") {
@@ -868,7 +997,8 @@
     updateFooter();
   }
   function select(id, nextPage) {
-    if (pending || id === modId && nextPage === page) return;
+    if (pending || id === modId && nextPage === page && !revealedField) return;
+    revealedField = null;
     modId = id; page = nextPage;
     if (nextPage === "external") send("hotkeys");
     render();
@@ -904,7 +1034,9 @@
       }
     }
     if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
-      event.preventDefault(); close();
+      event.preventDefault();
+      if (page === "restart") toggleRestarts();
+      else close();
     }
   });
   window.ckModsUpdate = model => {
@@ -917,6 +1049,7 @@
     }
     if (!modId) {
       modId = model.initialMod || (model.actions.some(action => action.mod === "paintmanager") ? "paintmanager" : kit.id);
+      if (model.showRestarts) page = "restart";
       restoreDraft(model.draft);
     }
     for (const action of model.actions) {

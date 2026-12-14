@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Redémarrage du jeu requis",
+    ["Show changes"] = "Voir les modifications",
+    ["Back to settings"] = "Retour aux paramètres",
+    ["At launch"] = "Au lancement",
+    ["After restart"] = "Après redémarrage",
+    ["Setting"] = "Paramètre",
+    ["Restore startup value"] = "Rétablir la valeur au lancement",
+    ["Restore startup values"] = "Rétablir les valeurs au lancement",
+    ["Restore on OK"] = "Rétablissement après validation",
     ["Show all matches"] = "Afficher toutes les correspondances",
     ["Possible match"] = "Correspondance possible",
     ["Expected match"] = "Correspondance attendue",
