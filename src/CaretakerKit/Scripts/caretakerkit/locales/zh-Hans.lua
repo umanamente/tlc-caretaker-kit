@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "需要重启游戏",
+    ["Show changes"] = "查看更改",
+    ["Back to settings"] = "返回设置",
+    ["At launch"] = "启动时",
+    ["After restart"] = "重启后",
+    ["Setting"] = "设置项",
+    ["Restore startup value"] = "还原为启动时的值",
+    ["Restore startup values"] = "全部还原为启动时的值",
+    ["Restore on OK"] = "点击“确定”后还原",
     ["Show all matches"] = "显示所有重合项",
     ["Possible match"] = "可能重合",
     ["Expected match"] = "正常重合",

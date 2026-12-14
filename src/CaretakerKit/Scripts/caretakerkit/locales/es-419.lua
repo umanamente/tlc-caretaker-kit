@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Se requiere reiniciar el juego",
+    ["Show changes"] = "Ver cambios",
+    ["Back to settings"] = "Volver a los ajustes",
+    ["At launch"] = "Al iniciar",
+    ["After restart"] = "Al reiniciar",
+    ["Setting"] = "Ajuste",
+    ["Restore startup value"] = "Restaurar el valor del inicio",
+    ["Restore startup values"] = "Restaurar los valores del inicio",
+    ["Restore on OK"] = "Se restaurará al aceptar",
     ["Show all matches"] = "Mostrar todas las coincidencias",
     ["Possible match"] = "Posible coincidencia",
     ["Expected match"] = "Coincidencia esperada",

@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Потрібен перезапуск гри",
+    ["Show changes"] = "Показати список",
+    ["Back to settings"] = "До налаштувань",
+    ["At launch"] = "Під час запуску",
+    ["After restart"] = "Після перезапуску",
+    ["Setting"] = "Параметр",
+    ["Restore startup value"] = "Повернути значення на момент запуску",
+    ["Restore startup values"] = "Повернути значення на момент запуску гри",
+    ["Restore on OK"] = "Відновлення після «ОК»",
     ["Show all matches"] = "Показати всі збіги",
     ["Possible match"] = "Можливий збіг",
     ["Expected match"] = "Очікуваний збіг",

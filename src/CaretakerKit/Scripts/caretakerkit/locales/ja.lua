@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "ゲームの再起動が必要です",
+    ["Show changes"] = "変更内容を表示",
+    ["Back to settings"] = "設定に戻る",
+    ["At launch"] = "起動時",
+    ["After restart"] = "再起動後",
+    ["Setting"] = "設定項目",
+    ["Restore startup value"] = "起動時の値に戻す",
+    ["Restore startup values"] = "すべて起動時の値に戻す",
+    ["Restore on OK"] = "OK で元に戻す",
     ["Show all matches"] = "すべての重複を表示",
     ["Possible match"] = "重複の可能性",
     ["Expected match"] = "想定内の重複",

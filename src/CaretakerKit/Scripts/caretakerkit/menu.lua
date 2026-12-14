@@ -142,6 +142,106 @@ function Menu:_styleSettingsEntry(state)
     row.Slot:SetVerticalAlignment(2)
 end
 
+-- Share the native entry's canvas (including the pause menu viewport host).
+-- The notice must outlive the browser and its temporary widget tree.
+function Menu:_restartButton(state, caption)
+    local entry = self:_button(state, state.entries, caption, function()
+        if not valid(state.panel) and (self.service.restartCount or 0) > 0 then
+            state.showRestarts = true
+            self:_open(state)
+        end
+    end)
+    local canvas = state.entry:GetParent()
+    local owner = { tree = state.entryHost and state.entryHost.WidgetTree or state.tree }
+    local button, label = entry.Button, entry.ButtonText
+    local style = button.WidgetStyle
+    local face = { R=.031, G=.033, B=.023, A=1 }
+    rounded(style.Normal, face, 5, {R=.37,G=.24,B=.09,A=1}, 1)
+    rounded(style.Hovered, {R=.085,G=.068,B=.037,A=1}, 5, settingsAccent, 1.5)
+    rounded(style.Pressed, face, 5, settingsAccent, 2)
+    style.NormalPadding, style.PressedPadding = padding(0,0), padding(0,0)
+    button:SetBackgroundColor({R=1,G=1,B=1,A=1})
+    local row = self:_object(owner, "HorizontalBox")
+    row:SetVisibility(3)
+    -- Build both marks from Slate brushes. The cooked font may lack the restart glyph.
+    local function mark()
+        local canvas = self:_object(owner, "CanvasPanel")
+        local box = self:_object(owner, "SizeBox")
+        box:SetWidthOverride(20)
+        box:SetContent(canvas)
+        canvas.Slot:SetPadding(padding(0,0))
+        append(row,box)
+        return canvas
+    end
+    local function stroke(parent, x, y, width, height, angle)
+        local part = self:_object(owner, "Border")
+        rounded(part.Background, settingsAccent, 1)
+        local centre = {X=.5,Y=.5}
+        local slot = parent:AddChildToCanvas(part)
+        slot:SetAnchors({Minimum=centre,Maximum=centre})
+        slot:SetAlignment(centre)
+        slot:SetPosition({X=x,Y=y})
+        slot:SetSize({X=width,Y=height})
+        part:SetRenderTransformAngle(angle)
+    end
+    local cycle = mark()
+    for i = 0, 12 do
+        local angle = 45 + i * 22.5
+        stroke(cycle, 2 + 6.5*math.cos(math.rad(angle)), 6.5*math.sin(math.rad(angle)), 3.7, 2, angle+90)
+    end
+    stroke(cycle, 5.5, -3.5, 7, 2, 0)
+    stroke(cycle, 8, -6, 7, 2, 90)
+    label:RemoveFromParent()
+    local font = label.Font
+    font.Size = 12
+    label:SetFont(font)
+    label:SetColorAndOpacity(slateColor(settingsAccent))
+    label:SetAutoWrapText(true)
+    label:SetJustification(1)
+    local body = append(row, label)
+    body:SetSize({SizeRule=1,Value=1})
+    body:SetPadding(padding(4,0))
+    body:SetVerticalAlignment(2)
+    local badge = self:_object(owner, "Border")
+    rounded(badge.Background, settingsAccent, 4)
+    local number = self:_object(owner, "TextBlock")
+    number:SetFont(font)
+    number:SetColorAndOpacity(slateColor(face))
+    badge:SetContent(number)
+    number.Slot:SetPadding(padding(6,1))
+    append(row,badge):SetVerticalAlignment(2)
+    local arrow = mark()
+    stroke(arrow, 2, -2.5, 9, 2, 45)
+    stroke(arrow, 2, 2.5, 9, 2, -45)
+    button:SetContent(row)
+    row.Slot:SetHorizontalAlignment(0)
+    row.Slot:SetVerticalAlignment(0)
+    row.Slot:SetPadding(padding(7,1))
+    if state.name == "catalog" then
+        Entry.attach(canvas, entry, -42, -340, 240, 44)
+    else
+        Entry.attach(canvas, entry, -32, -95, 278, 42, {X=1,Y=1})
+    end
+    state.restartEntry, state.restartNumber = entry, number
+end
+
+function Menu:_syncRestart(state)
+    local count = self.service.restartCount or 0
+    if count == state.restartCount and state.restartLanguage == Locale.language then return end
+    if count > 0 then
+        local caption = Locale.text("Game restart required")
+        if not state.restartEntry then self:_restartButton(state, caption) end
+        state.restartEntry.Text = caption
+        state.restartEntry.ButtonText:SetText(FText(caption))
+        state.restartNumber:SetText(FText(tostring(count)))
+        state.restartEntry:SetVisibility(0)
+    elseif state.restartEntry then
+        if state.restartEntry.Button:HasUserFocus(state.pc) then state.entry.Button:SetUserFocus(state.pc) end
+        state.restartEntry:SetVisibility(1) -- Collapsed
+    end
+    state.restartCount, state.restartLanguage = count, Locale.language
+end
+
 function Menu:_clear(list)
     for _, child in ipairs(list) do
         self.callbacks[child.address] = nil
@@ -163,6 +263,7 @@ function Menu:_close(state, focus)
     state.panel, state.status, state.scroll, state.host, state.panelTree = nil, nil, nil, nil, nil
     state.modsView = nil
     state.initialMod = nil
+    state.showRestarts = nil
     state.modsDraft = nil
     if self.captureState == state then self.captureState = nil end
     state.editing, state.keySelector, state.keyResult, state.shortcutButtons = nil, nil, nil, nil
@@ -468,6 +569,13 @@ function Menu:pump()
         local open = screenActive(state)
         Entry.syncViewport(state, open)
         if open and state.settingsCaption and valid(state.entry) then
+            if not state.restartUnavailable then
+                local ok, reason = pcall(self._syncRestart, self, state)
+                if not ok then
+                    state.restartUnavailable = true
+                    self.log("restart notice unavailable: " .. tostring(reason))
+                end
+            end
             local focused = state.entry.Button:HasUserFocus(state.pc)
             if focused ~= state.settingsFocused then
                 state.settingsFocused = focused

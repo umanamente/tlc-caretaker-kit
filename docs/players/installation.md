@@ -23,6 +23,14 @@ Enable **Debug** to see development tools or **Cheat** to see settings that gran
 
 Mods that supply translations can offer their own language picker. Choosing a language previews the translated form while preserving your other edits. From the pause menu, choosing a gameplay action resumes play and opens the mod’s window. When there are pending edits, choose whether to apply or discard them, or stay in settings.
 
+## Changes that need a restart
+
+Select **Game restart required** above **Mod Settings** in the title or pause menu, or select the amber strip inside the window. The number counts saved settings that differ from their values at launch and require a restart. The list groups these settings by mod. Select a row to go to its editor. A filtered row is revealed temporarily without changing the global filters.
+
+The arrow in the list restores that setting's startup value. **Restore startup values** restores the listed settings together. Both prepare edits for review. **OK** saves all your edits, including any other pending changes. **Revert** discards all unsaved edits. The arrow in the regular field editor still selects the mod's default.
+
+The notice clears when the last difference is saved back to its startup value or you restart the game. Kit compares the first available values for the active profile and world separately. A temporarily unavailable group returns to the comparison when it loads. For world settings, check the save status and save your game before exiting.
+
 ## Mod compatibility
 
 In **Mod Settings**, enable the **Debug** filter and open **Caretaker Kit → Compatibility**. Each detected SDK mod lists its version, embedded SDK version, Kit version, negotiated protocol and available features. A mod with no common protocol stays in standalone mode.

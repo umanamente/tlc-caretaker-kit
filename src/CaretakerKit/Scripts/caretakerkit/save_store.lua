@@ -37,10 +37,12 @@ local function document(wire, raw, scope, localFile)
 end
 
 function Save.new(wire, native, log)
-    return setmetatable({ wire = wire, native = native, log = log, published = {}, confirmed = {}, failures = {} }, Save)
+    return setmetatable({ wire = wire, native = native, log = log, published = {}, confirmed = {}, failures = {},
+        restartWorlds = {} }, Save)
 end
 
 function Save:travel()
+    self.restartWorld = nil
     self.world, self.checkpoint, self.checkpointPoll, self.saving, self.failed = nil, nil, nil, nil, nil
     self.awaitingWorld, self.restoredWorld = true, nil
     self.confirmed, self.failures = {}, {}
@@ -51,6 +53,7 @@ end
 function Save:syncContext(ctx)
     local world = ctx and ctx.world
     if world == self.world then return end
+    self.restartWorld = nil
     self.world, self.checkpoint, self.checkpointPoll = world, nil, nil
     self.confirmed, self.failures, self.saving, self.failed = {}, {}, nil, nil
     self.restoredWorld = self.awaitingWorld and world or nil
@@ -336,8 +339,17 @@ function Save:pump(session, clients)
             local previous = self.published[id]
             if not previous or previous.fingerprint ~= fingerprint or previous.context ~= view.context
                 or previous.id ~= view.id or previous.localId ~= view.localId then
+                -- A new world can acquire a persistent ID after the first edit.
+                -- Keep its original in-memory identity when that happens and on reload.
+                local restartContext = view.context
+                if scope == "world" and view.context then
+                    local key = world and (ctx.key .. "/" .. world)
+                    self.restartWorld = self.restartWorld or self.restartWorlds[key] or {}
+                    if key then self.restartWorlds[key] = self.restartWorld end
+                    restartContext = self.restartWorld
+                end
                 self.published[id] = { stamp = wire.token(), fingerprint = fingerprint, context = view.context,
-                    id = view.id, localId = view.localId }
+                    id = view.id, localId = view.localId, restartContext = restartContext }
                 fields.stamp = self.published[id].stamp
                 wire.write("save-state/" .. id, fields)
             end

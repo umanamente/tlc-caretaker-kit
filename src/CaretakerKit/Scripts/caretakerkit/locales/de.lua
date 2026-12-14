@@ -1,4 +1,13 @@
 return {
+    ["Game restart required"] = "Spielneustart erforderlich",
+    ["Show changes"] = "Änderungen anzeigen",
+    ["Back to settings"] = "Zurück zu den Einstellungen",
+    ["At launch"] = "Beim Start",
+    ["After restart"] = "Nach dem Neustart",
+    ["Setting"] = "Einstellung",
+    ["Restore startup value"] = "Startwert wiederherstellen",
+    ["Restore startup values"] = "Startwerte wiederherstellen",
+    ["Restore on OK"] = "Wird mit OK zurückgesetzt",
     ["Show all matches"] = "Alle Überschneidungen anzeigen",
     ["Possible match"] = "Mögliche Überschneidung",
     ["Expected match"] = "Erwartete Überschneidung",
