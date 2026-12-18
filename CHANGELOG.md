@@ -2,9 +2,11 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
-## Unreleased
+## 1.4.0
 
 - link to Caretaker Kit on Nexus Mods
+- support punctuation and keypad bindings with a two-tab editor
+- Bundled SDK: unchanged at 1.1.0.
 
 ## 1.3.0
 
