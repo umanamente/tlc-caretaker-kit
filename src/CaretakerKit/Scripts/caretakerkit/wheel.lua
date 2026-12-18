@@ -1,5 +1,6 @@
 local View = require("caretakerkit.wheel_view")
 local KeyInput = require("caretakerkit.key_input")
+local Keys = require("caretakerkit.shortcut_keys")
 local Wheel = {}
 Wheel.__index = Wheel
 
@@ -581,7 +582,7 @@ function Wheel:pump()
     if not pc then return end
     local chord = self.service.openingChord and self.service:openingChord() or "F1"
     local name, required = "F1", {}
-    if self.service.wire then name, required = self.service.wire.controllerChord(chord) end
+    if self.service.wire then name, required = Keys.controller(self.service.wire, chord) end
     if self.opening ~= chord then
         self.opening, self.wasDown, self.wasPulse, self.locked = chord, nil, nil, nil
     end

@@ -1,4 +1,5 @@
 local Locale = require("caretakerkit.locale")
+local Keys = require("caretakerkit.shortcut_keys")
 local Conflicts = {}
 
 -- Resolve names used by Unreal, the Kit SDK and mod INIs to the same UE4SS key.
@@ -6,19 +7,13 @@ local aliases = {
     LEFTMOUSEBUTTON="LEFT_MOUSE_BUTTON", LMB="LEFT_MOUSE_BUTTON", RIGHTMOUSEBUTTON="RIGHT_MOUSE_BUTTON",
     RMB="RIGHT_MOUSE_BUTTON", MIDDLEMOUSEBUTTON="MIDDLE_MOUSE_BUTTON", MMB="MIDDLE_MOUSE_BUTTON",
     THUMBMOUSEBUTTON="XBUTTON_ONE", MOUSE4="XBUTTON_ONE", THUMBMOUSEBUTTON2="XBUTTON_TWO", MOUSE5="XBUTTON_TWO",
-    ENTER="RETURN", SPACEBAR="SPACE", DELETE="DEL", INSERT="INS", PAGEUP="PAGE_UP", PRIOR="PAGE_UP",
-    PAGEDOWN="PAGE_DOWN", NEXT="PAGE_DOWN", LEFT="LEFT_ARROW", RIGHT="RIGHT_ARROW", UP="UP_ARROW", DOWN="DOWN_ARROW",
-    CAPSLOCK="CAPS_LOCK", NUMLOCK="NUM_LOCK", SCROLLLOCK="SCROLL_LOCK", TILDE="OEM_THREE",
     PRINTSCREEN="PRINT_SCREEN", LEFTCOMMAND="LEFT_WIN", RIGHTCOMMAND="RIGHT_WIN",
     -- UE4SS omits standalone modifier keys from Key. Numeric registrations can still name them.
     LEFTSHIFT="VK 0XA0", RIGHTSHIFT="VK 0XA1", LEFTCONTROL="VK 0XA2", RIGHTCONTROL="VK 0XA3",
     LEFTALT="VK 0XA4", RIGHTALT="VK 0XA5",
-    SEMICOLON="OEM_ONE", EQUALS="OEM_PLUS", COMMA="OEM_COMMA", HYPHEN="OEM_MINUS", PERIOD="OEM_PERIOD",
-    SLASH="OEM_TWO", LEFTBRACKET="OEM_FOUR", BACKSLASH="OEM_FIVE", RIGHTBRACKET="OEM_SIX", APOSTROPHE="OEM_SEVEN",
 }
 for i, word in ipairs({"ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE"}) do
     aliases[tostring(i-1)] = word
-    aliases["NUMPAD"..word] = "NUM_"..word
 end
 
 local function identity(chord)
@@ -26,7 +21,7 @@ local function identity(chord)
     -- All three producers already emit modifiers in Ctrl, Shift, Alt order.
     local prefix, base = chord:upper():match("^(.-)([^+]+)$")
     if not base then return end
-    base = aliases[base] or base
+    base = aliases[base] or Keys.constant(Keys.fromGame(base))
     local vk = tonumber(base:match("^VK 0X(%x+)$") or "", 16) or (Key and Key[base])
     return prefix .. tostring(vk or base)
 end

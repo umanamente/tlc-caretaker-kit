@@ -1,5 +1,6 @@
 local Locale = require("caretakerkit.locale")
 local Menu = {}
+local Keys = require("caretakerkit.shortcut_keys")
 Menu.__index = Menu
 local WheelSettings = require("caretakerkit.wheel_settings")
 local ModSettings = require("caretakerkit.mod_settings")
@@ -294,7 +295,8 @@ function Menu:_finishShortcut(state, result)
     if reason == "binding_conflict" then
         message = Locale.text("Another action already uses this shortcut")
         for _, action in pairs(self.service.actions) do
-            if action.fullId ~= id and action.assigned == result.chord then
+            if action.fullId ~= id and action.assigned and result.chord
+                and Keys.canonical(action.assigned) == Keys.canonical(result.chord) then
                 message = Locale.text("Already used by ") .. action.label
                 break
             end
@@ -312,7 +314,7 @@ end
 
 function Menu:_shortcut(state, group, action)
     local fullId = action.fullId
-    local key = action.assigned == "" and Locale.text("Unassigned") or action.assigned
+    local key = action.assigned == "" and Locale.text("Unassigned") or Keys.label(action.assigned)
     if action.routeStatus == "conflict" then key = Locale.text("Shortcut conflict") end
     local row = self:_button(state, state.buttons, key, function()
         if state.editing == fullId then state.editing = nil else state.editing = fullId end

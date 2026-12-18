@@ -14,6 +14,8 @@ For profile and world settings, see [how saving and restoration work](docs/playe
 
 Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. To open a mod window from **Esc → Mod Settings**, select its command and return to your character.
 
+To change a shortcut, open the mod's **Shortcuts** tab and click the binding. Press the keys directly or select **Choose from list** to set punctuation, keypad keys and modifiers with the mouse. [Shortcut controls and compatibility](docs/players/installation.md#shortcuts)
+
 Enable **Debug** to see **Caretaker Kit → Compatibility**. This tab shows versions, negotiated features and the reason for any limitation for each detected mod. You can copy the report for its author. [Compatibility guide](docs/players/installation.md#mod-compatibility)
 
 ## Using an AI coding agent?

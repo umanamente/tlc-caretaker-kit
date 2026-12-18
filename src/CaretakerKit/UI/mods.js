@@ -847,19 +847,22 @@
     const id = "shortcut-" + action.id;
     const control = button("", "key-button", id, () => {
       window.ShortcutEditor.open({
-        label: action.label, value: action.assigned, defaultValue: action.defaultKey,
+        label: action.label, modName: byId("mod-title").textContent, value: action.assigned, defaultValue: action.defaultKey,
         conflicts: chord => {
+          const canonical = window.ShortcutEditor.canonical;
+          chord = canonical(chord);
           const base = chord.split("+").pop();
-          if (!opening && (data.opening ?? "F1").split("+").pop() === base) return ckText("Quick actions");
+          if (!opening && canonical(data.opening ?? "F1").split("+").pop() === base) return ckText("Quick actions");
           return data.actions.find(other => other.id !== action.id && (opening
-            ? other.assigned?.split("+").pop() === base : other.assigned === chord))?.label ?? "";
+            ? canonical(other.assigned || "").split("+").pop() === base : canonical(other.assigned || "") === chord))?.label ?? "";
         },
         onChange: (chord, reset) => send(opening ? "quickkey" : "shortcut",action.id,reset ? "@default" : chord, () => byId(id)?.focus())
       });
     });
-    if (action.assigned) for (const key of action.assigned.split("+")) control.append(element("kbd","",key));
+    const parts = window.ShortcutEditor.partsFor(action.assigned);
+    if (action.assigned) for (const key of parts) control.append(element("kbd","",key));
     else control.textContent = ckText("Unassigned");
-    control.setAttribute("aria-label",action.label + " · " + (action.assigned || ckText("Unassigned")));
+    control.setAttribute("aria-label",action.label + " · " + (parts.join(" + ") || ckText("Unassigned")));
     row(host,action.label,control,action.conflict ? ckText("The default shortcut is already in use.") : "");
   }
   function icon(spec) {

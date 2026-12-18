@@ -352,6 +352,8 @@ class PreferencesBrowserTest(unittest.TestCase):
 
     def open_shortcut(self):
         page = self.open_page()
+        page.set_default_timeout(3500)
+        page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/mods.css"].decode())
         page.evaluate("model => ckModsUpdate(model)", dict(initialMod="beta", preferences=[], actions=[
             dict(id="beta/ping", mod="beta", label="Ping", page="Beta", available=True,
                  assigned="F8", defaultKey="F8", keyVisible=True),
@@ -371,6 +373,12 @@ class PreferencesBrowserTest(unittest.TestCase):
             ("л", 75, {}, "K"), ("!", 49, dict(shiftKey=True), "Shift+ONE"),
             ("F12", 0, {}, "F12"), ("ArrowLeft", 37, {}, "LEFT"),
             ("л", 75, dict(code="KeyJ"), "J"),
+            (";", 186, {}, "OEM_ONE"), ("б", 188, dict(ctrlKey=True), "Ctrl+OEM_COMMA"),
+            (",", 0, {}, "OEM_COMMA"), ("[", 0, dict(code="Unidentified"), "OEM_FOUR"),
+            ("+", 187, dict(shiftKey=True, code="Equal"), "Shift+OEM_PLUS"),
+            ("1", 97, dict(location=3), "NUM_ONE"), ("+", 107, dict(location=3), "ADD"),
+            ("0", 96, dict(code="Numpad0", location=3), "NUM_ZERO"),
+            (",", 110, dict(location=3), "DECIMAL"),
         ]:
             with self.subTest(key=key, expected=expected):
                 page = self.open_shortcut()
@@ -389,7 +397,7 @@ class PreferencesBrowserTest(unittest.TestCase):
             self.send_key(page, key, vk)
             self.assertEqual(status.get_attribute("data-kind"), "info")
             self.assertEqual(capture.get_attribute("data-listening"), "true")
-        for key, vk, properties in [("1", 97, dict(location=3)), (";", 186, {}), ("Meta", 91, dict(metaKey=True))]:
+        for key, vk, properties in [("Enter", 13, dict(location=3)), ("Unidentified", 0, {}), ("Meta", 91, dict(metaKey=True))]:
             self.send_key(page, key, vk, **properties)
             self.assertEqual(status.get_attribute("data-kind"), "error")
             self.assertEqual(capture.get_attribute("data-listening"), "true")
@@ -400,6 +408,91 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.send_key(page, "Escape", 27)
         self.assertEqual(page.locator("dialog[open]").count(), 0)
         self.assertNotIn("|shortcut|", page.title())
+
+    def test_shortcut_tabs_list_is_explicit_and_preserves_captured_chord(self):
+        page = self.open_shortcut()
+        capture = page.locator(".shortcut-capture")
+        select = page.locator(".shortcut-select")
+        record = page.get_by_role("tab", name="Нажать клавиши")
+        choose = page.get_by_role("tab", name="Выбрать из списка")
+        self.assertEqual(record.get_attribute("aria-selected"), "true")
+        self.assertTrue(capture.evaluate("b=>b===document.activeElement"))
+        self.assertFalse(select.is_visible())
+        self.send_key(page, "Unidentified", 0)
+        self.assertIn("списка", page.locator("#shortcut-status").inner_text())
+        self.assertFalse(select.is_visible())
+        self.send_key(page, "ж", 186, ctrlKey=True)
+        choose.click()
+        self.assertEqual(select.input_value(), "OEM_ONE")
+        self.assertEqual(capture.get_attribute("data-listening"), "false")
+        self.assertEqual(page.locator(".shortcut-current kbd").inner_text(), "F8")
+        self.assertEqual(page.locator(".shortcut-proposed kbd").all_text_contents(), ["Ctrl", ";"])
+        self.assertTrue(self.send_key(page, "x", 88))
+        self.assertEqual(select.input_value(), "OEM_ONE")
+        select.select_option("F1")
+        self.assertTrue(page.locator(".shortcut-primary").is_disabled())
+        self.assertIn("Быстрые действия",page.locator("#shortcut-status").inner_text())
+        select.select_option("ADD")
+        page.get_by_role("button",name="Alt",exact=True).click()
+        page.get_by_role("button",name="Shift",exact=True).click()
+        self.assertEqual(page.locator(".shortcut-proposed kbd").all_text_contents(), ["Ctrl", "Shift", "Alt", "Num +"])
+        record.click()
+        self.assertEqual(capture.get_attribute("data-listening"), "true")
+        choose.click()
+        self.assertEqual(select.input_value(), "ADD")
+        self.assertNotIn("|shortcut|",page.title())
+        page.locator(".shortcut-primary").click()
+        self.assertEqual(unquote(page.title()), "CKM|1|shortcut|beta/ping|Ctrl+Shift+Alt+ADD")
+
+    def test_list_entries_resolve_for_both_editors(self):
+        page = self.open_shortcut()
+        page.get_by_role("tab", name="Выбрать из списка").click()
+        values = page.locator(".shortcut-select option").evaluate_all("items=>items.map(o=>o.value)")
+        self.assertEqual(len(set(values)), len(values))
+        self.assertEqual(values[0], "")
+        self.assertEqual(len(values[1:]), 103)
+        # Use the actual UE4SS navigation spellings rather than SDK aliases.
+        host = Engine().host()
+        host.execute("""
+            local Keys=require("caretakerkit.shortcut_keys")
+            for _,v in ipairs({"LEFT_ARROW","RIGHT_ARROW","UP_ARROW","DOWN_ARROW","INS","DEL","PAGE_UP","PAGE_DOWN",
+                "SPACE","RETURN","TAB","BACKSPACE","HOME","END","ZERO","ONE","TWO","THREE","FOUR","FIVE",
+                "SIX","SEVEN","EIGHT","NINE"}) do Key[v]=1 end
+            for n=1,24 do Key["F"..n]=111+n end
+            for n=65,90 do Key[string.char(n)]=n end
+            function check(base)
+                local chord, native = Keys.resolve(service.wire, "Alt+"..base)
+                assert(chord=="Alt+"..base and native and Keys.fromGame(native)==base,base)
+            end
+        """)
+        for value in values[1:]:
+            host.globals().check(value)
+        page.locator(".shortcut-select").select_option("TAB")
+        page.locator(".shortcut-primary").click()
+        self.assertEqual(unquote(page.title()),"CKM|1|shortcut|beta/ping|TAB")
+
+    def test_shortcut_list_reset_clear_cancel_and_wheel(self):
+        for choice,expected in [("Вернуть исходное","@default"), ("Снять назначение",""), ("Отмена",None)]:
+            page = self.open_shortcut()
+            page.get_by_role("tab",name="Выбрать из списка").click()
+            page.locator(".shortcut-select").select_option("OEM_COMMA")
+            page.locator(".shortcut-dialog").get_by_role("button",name=choice,exact=True).click()
+            if expected is None:
+                self.assertNotIn("|shortcut|",page.title())
+                page.locator(".key-button").click()
+                self.assertEqual(page.locator(".shortcut-capture").get_attribute("data-listening"),"true")
+            else:
+                page.locator(".shortcut-primary").click()
+                self.assertEqual(unquote(page.title()),"CKM|1|shortcut|beta/ping|"+expected)
+        page=self.open_page("en")
+        page.set_default_timeout(3500)
+        page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/mods.css"].decode())
+        page.evaluate("ckModsUpdate({actions:[],preferences:[],opening:'F1'})")
+        page.locator(".key-button").click()
+        page.get_by_role("tab",name="Choose from list").click()
+        page.locator(".shortcut-select").select_option("NUM_THREE")
+        page.locator(".shortcut-primary").click()
+        self.assertEqual(unquote(page.title()), "CKM|1|quickkey|quick-open|NUM_THREE")
 
     def test_edit_after_conflict_uses_current_revision_and_preserves_other_drafts(self):
         page = self.open_page()

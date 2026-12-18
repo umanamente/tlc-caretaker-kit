@@ -1,7 +1,6 @@
 local KeyInput = {}
 
--- Most Unreal key names match the SDK after uppercasing. These names differ.
-local aliases = { SpaceBar = "SPACE", Enter = "RETURN", PageUp = "PRIOR", PageDown = "NEXT" }
+local Keys = require("caretakerkit.shortcut_keys")
 local SET_KEY = "/Script/UMG.InputKeySelector:SetSelectedKey"
 
 local function nameWithModifiers(key, ctrl, shift, alt, cmd)
@@ -30,7 +29,7 @@ function KeyInput.read(selector)
     if name == "None" or name == "" then return end
     if name == "Escape" then return { cancel = true } end
     local ctrl, shift, alt = chord.bCtrl, chord.bShift, chord.bAlt
-    local key = aliases[name] or name:upper()
+    local key = Keys.fromGame(name)
     local raw = nameWithModifiers(key, ctrl, shift, alt, chord.bCmd)
     local snapshot = "none"
     if chord.bCmd then return { error = "The Windows key is not supported", raw = raw } end

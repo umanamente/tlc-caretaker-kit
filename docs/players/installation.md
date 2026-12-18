@@ -49,7 +49,15 @@ Other settings remain editable. **OK** applies available edits and keeps the win
 
 Open **Options → Keybindings → Mod keybindings**. Under the mod's name, select the key field to the right of the action. Choose **Choose shortcut**, then press the key or chord. **Esc** cancels capture, **Clear** removes the binding, and **Reset** restores the author's default.
 
-In **Mod Settings**, open the same mod's **Shortcuts** tab. Click the current chord, enter a new one and choose **Confirm**. Both editors show the same binding. The mod author chooses which editors display it.
+In **Mod Settings**, open the same mod's **Shortcuts** tab. Both editors show the same binding. The mod author chooses which editors display it.
+
+1. Click a binding. **Press keys** starts listening immediately. Press one key, optionally with Ctrl, Shift or Alt. Esc cancels. Tab moves focus.
+2. If the game misses the key, select **Choose from list**. Pick the key and click the modifier buttons. For example, select **Semicolon** and enable **Ctrl**. Switching tabs keeps the pending choice. You can assign Tab from the list.
+3. Compare the current and new shortcuts. Resolve any reported conflict and select **Confirm**. **Cancel** keeps the existing binding. **Clear binding** removes it and **Restore default** uses the mod's configured default after confirmation.
+
+The list separates the number row from the numeric keypad. Turn on Num Lock to use keypad digits. Punctuation labels use the US keyboard symbols. The keycap on your layout can differ. A shifted symbol uses Shift and its base key, for example Shift and Equals for a plus sign on a US keyboard. Keypad plus is a separate option.
+
+Kit handles additional punctuation, keypad and lock key overrides during gameplay for mods with older clients. Close menus and return to your character before testing. A mod that filters quick actions or uses a shortcut to close its own window may need an ordinary letter or function key instead. Restore the original binding or choose another key in that case.
 
 ## Quick actions
 

@@ -3,6 +3,7 @@ local Locale = require("caretakerkit.locale")
 local Service = require("caretakerkit.service")
 local Menu = require("caretakerkit.menu")
 local Wheel = require("caretakerkit.wheel")
+local HostShortcuts = require("caretakerkit.host_shortcuts")
 local Store = require("caretakerkit.binding_store")
 local WheelLayout = require("caretakerkit.wheel_layout")
 local Save = require("caretakerkit.save_store")
@@ -81,6 +82,7 @@ local function inputFrame()
     local ran, err = pcall(function()
         menu:sampleShortcut()
         wheel:pump()
+        HostShortcuts.sample(service, menu, wheel.observedPC, wheel.game)
     end)
     if not ran then
         wheel:reset()
@@ -93,6 +95,7 @@ if type(LoopInGameThreadAfterFrames) == "function" then
 end
 if not frameOK or not frame then frameOK, frame = pcall(LoopInGameThreadWithDelay, 10, inputFrame) end
 menu.hasInputFrame = frameOK and frame ~= nil and frame ~= false
+service.hasInputFrame = menu.hasInputFrame
 if frameOK and frame and Key then
     local function bind(code, event)
         if not code then return end

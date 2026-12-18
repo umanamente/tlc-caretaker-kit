@@ -18,7 +18,11 @@ Registration and dispatch run on the game thread. The asynchronous `RegisterKeyB
 
 The target UE4SS configuration uses `LoopInGameThreadWithDelay` with `EngineTick`. The loader guards `RegisterKeyBind` and game-thread queues with the same Lua mutex. Cross-mod delivery and timers depend on that revision's behavior. [UE4SS shared variables](https://github.com/UE4SS-RE/RE-UE4SS/blob/527a483b/UE4SS/src/LuaType/LuaModRef.cpp) · [UE4SS timers and keys](https://github.com/UE4SS-RE/RE-UE4SS/blob/527a483b/UE4SS/src/Mod/LuaMod.cpp)
 
-The client registers the author's physical shortcut at load. For overrides, peers negotiate `bindings.1.controllerKeys`. The client reads new key edges through `PlayerController` on the game thread and uses the same `press` queue. Restoring the original chord reactivates its UE4SS handler. Overrides belong to the Kit installation.
+The client registers the author's physical shortcut at load. For ordinary overrides, peers negotiate `bindings.1.controllerKeys`. The client reads new key edges through `PlayerController` on the game thread and uses the same `press` queue. Restoring the original chord reactivates its UE4SS handler. Overrides belong to the Kit installation.
+
+For punctuation, keypad and lock key overrides outside the released client's controller table, the host keeps the actual chord in its binding model and sends an empty chord in the welcome route. This suspends the client's physical handler. The host rejects obsolete press grants, requires a released key after a route or input-context change and samples only during active gameplay. A matching edge uses the existing `quickMenu` command with the current owner, session and action generation. The host drops the edge if the command channel is busy. It never delays or replays the press. The game thread checks the client's action context and `canRun` as usual.
+
+When the selected chord matches the registered default, the host returns the exact original spelling and leaves sampling to the client. The native selector, the settings dialog and the quick-action opening key use the same canonical names. The F1 reservation follows the current wheel binding. Test a rebind with an unchanged client, a held key across a menu, a busy channel, a clear, a restart and a default restore.
 
 Additive fields keep the format. New capabilities negotiate independently. Changing an existing call's meaning requires a new major version. The host publishes protocol 1.
 

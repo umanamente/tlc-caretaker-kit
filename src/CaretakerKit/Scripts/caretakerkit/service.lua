@@ -1,3 +1,4 @@
+local Keys = require("caretakerkit.shortcut_keys")
 local Service = {}
 Service.__index = Service
 local SETTINGS_TIMEOUT = 30
@@ -251,29 +252,28 @@ end
 function Service:openingChord()
     local value = self.wheelLayout and self.wheelLayout.opening or "F1"
     if value == "" then return "" end
-    local name = self.wire.chord(value)
-    return name and self.wire.controllerChord(name) and name or "F1"
+    local name = self.wire.chord(Keys.canonical(value))
+    return name and Keys.controller(self.wire, name) and name or "F1"
 end
 
 function Service:reservedForWheel(chord)
-    local base = self:openingChord():match("[^+]+$")
-    return base ~= nil and chord:match("[^+]+$") == base
+    local base = Keys.base(self:openingChord())
+    return base ~= nil and Keys.base(chord) == base
 end
 
 function Service:assignOpening(value, nativeKeys)
     if not self.wheelLayout then return nil, "binding_missing" end
     local chord = value or "F1"
     if chord ~= "" then
-        local normalized, code = self.wire.chord(chord)
-        local gameKey = normalized and self.wire.controllerChord(normalized)
-        if not code or not gameKey then return nil, "invalid_chord" end
+        local normalized, gameKey = Keys.resolve(self.wire, chord)
+        if not normalized or self.hasInputFrame == false then return nil, "invalid_chord" end
         chord = normalized
         if chord == self:openingChord() then return true end
         -- F1 retains the legacy default, including precedence over native Macro 1.
         if chord ~= "F1" and nativeKeys and nativeKeys[gameKey] then return nil, "native_binding_conflict" end
-        local base = chord:match("[^+]+$")
+        local base = Keys.base(chord)
         for _, action in pairs(self.actions) do
-            if action.assigned and action.assigned:match("[^+]+$") == base then
+            if action.assigned and Keys.base(action.assigned) == base then
                 return nil, "binding_conflict"
             end
         end
@@ -282,6 +282,24 @@ function Service:assignOpening(value, nativeKeys)
     local ok, reason = self.wheelLayout:setOpening(chord)
     if ok then self:_routes() end
     return ok, reason
+end
+
+-- Overrides using a key unknown to the client are sampled by the host.
+-- Never send a new key name to an SDK that would silently keep its old key.
+function Service:_override(action, value)
+    if value == nil or value == "" then return value end
+    local name, gameKey, mods, extended = Keys.resolve(self.wire, value)
+    if not name then return nil, "invalid_chord" end
+    if name == Keys.canonical(action.default) then return action.default end
+    if extended then
+        if self.hasInputFrame == false then return nil, "invalid_chord" end
+        return name, nil, { keyName=gameKey, modifiers=mods, id=action.fullId,
+            chord=name, owner=action.client.owner, gen=action.gen }
+    end
+    if not action.client.features["bindings.1.controllerKeys"] then
+        return nil, "Update this mod's CaretakerKit client"
+    end
+    return name
 end
 
 function Service:_routes()
@@ -304,31 +322,42 @@ function Service:_routes()
         end
     end
     local order = sortedKeys(actions)
-    local function override(action)
-        local value = self.overrides[action.fullId]
-        if value == "" or (action.client.features["bindings.1.controllerKeys"] and wire.controllerChord(value)) then
-            return value
-        end
-    end
-    local function assign(action, requested)
+    local samples, prior = {}, {}
+    for _, sample in ipairs(self.hostSamples or {}) do prior[sample.id] = sample end
+    local function assign(action, requested, sample)
+        local canonical = Keys.canonical(requested)
         if requested == "" then
             action.assigned, action.routeStatus = "", "ok"
-        elseif self:reservedForWheel(requested) or allocated[requested] then
+        elseif self:reservedForWheel(requested) or allocated[canonical] then
             action.assigned, action.routeStatus = "", "conflict"
         else
             action.assigned, action.routeStatus = requested, "ok"
-            allocated[requested] = action.fullId
+            allocated[canonical] = action.fullId
+            if sample then
+                -- Unrelated settings and value updates also rebuild routes.
+                -- Preserve the edge detector only for an unchanged registration.
+                local old = prior[sample.id]
+                if old and old.owner == sample.owner and old.gen == sample.gen and old.chord == sample.chord then
+                    sample = old
+                end
+                action.hostSample = sample
+                samples[#samples+1] = sample
+            end
         end
     end
     for _, id in ipairs(order) do
         local action = actions[id]
-        local configured = override(action)
-        if action.default and configured ~= nil then assign(action, configured) end
+        action.assigned, action.routeStatus, action.hostSample = nil, nil, nil
+        if action.default then
+            local configured, _, sample = self:_override(action, self.overrides[id])
+            if configured ~= nil then assign(action, configured, sample) end
+        end
     end
     for _, id in ipairs(order) do
         local action = actions[id]
-        if action.default and override(action) == nil then assign(action, action.default) end
+        if action.default and action.assigned == nil then assign(action, action.default) end
     end
+    self.hostSamples = samples
     self.actions, self.actionOrder = actions, order
     if self.wheelLayout then
         local ok, reason = self.wheelLayout:sync(actions, order)
@@ -341,7 +370,8 @@ function Service:_routes()
             features = table.concat(sortedKeys(entry.features), ",") }
         for actionId, action in pairs(entry.actions) do
             if action.default then
-                fields["r." .. actionId] = wire.encode({ chord = action.assigned, status = action.routeStatus, gen = action.gen })
+                local chord = action.hostSample and "" or action.assigned
+                fields["r." .. actionId] = wire.encode({ chord = chord, status = action.routeStatus, gen = action.gen })
             end
         end
         wire.write("welcome/" .. id, fields)
@@ -358,7 +388,7 @@ function Service:_grant(entry)
     end
     entry.lastPress = sequence
     local action = entry.actions[press.action or ""]
-    local granted = action and action.assigned and action.assigned ~= "" and action.assigned == press.chord
+    local granted = action and not action.hostSample and action.assigned and action.assigned ~= "" and action.assigned == press.chord
         and action.gen == press.gen and wire.live(press) and os.time() - tonumber(press.time) < wire.timeout
     wire.write("grant/" .. entry.id, { owner = entry.owner, session = self.session,
         seq = sequence, status = granted and "ok" or "stale_route" })
@@ -484,16 +514,26 @@ function Service:invoke(id, done, source)
     return true
 end
 
+-- Old clients admit only menu and quickMenu commands. Dispatch on this frame
+-- or drop the press. A deferred key must never run after a menu or map change.
+function Service:hostPress(sample)
+    local action = self.actions[sample.id]
+    if self.loading or not self.session or not action or action.hostSample ~= sample then return end
+    local entry = action.client
+    if entry.inflight or #entry.queue > 0 then return end
+    local queued = self:invoke(sample.id, function(result)
+        if result ~= "ok" then self.config.log(sample.id .. " host shortcut: " .. result) end
+    end, "quickMenu")
+    if queued then self:_dispatch(entry) end
+end
+
 -- A nil assignment restores the consumer's current default. An empty string clears it.
 function Service:assign(id, value)
     local action = self.actions[id]
     if not action or not action.default then return nil, "binding_missing" end
     if value and value ~= "" then
-        local name, key, modifiers = self.wire.chord(value)
-        if not name or not key or not modifiers or not self.wire.controllerChord(name) then
-            return nil, "invalid_chord"
-        end
-        if not action.client.features["bindings.1.controllerKeys"] then return nil, "Update this mod's CaretakerKit client" end
+        local name, reason = self:_override(action, value)
+        if not name then return nil, reason end
         value = name
     end
     local requested = value or action.default
@@ -502,7 +542,9 @@ function Service:assign(id, value)
             return nil, self:openingChord() == "F1" and "F1 opens the quick menu" or "quick_binding_conflict"
         end
         for other, current in pairs(self.actions) do
-            if other ~= id and current.assigned == requested then return nil, "binding_conflict" end
+            if other ~= id and current.assigned and Keys.canonical(current.assigned) == Keys.canonical(requested) then
+                return nil, "binding_conflict"
+            end
         end
     end
     local previous = self.overrides[id]
@@ -542,6 +584,7 @@ function Service:pump()
 end
 
 function Service:cancel()
+    for _, sample in ipairs(self.hostSamples or {}) do sample.down, sample.pulse = nil, nil end
     for _, entry in pairs(self.clients) do
         self.wire.write("command/" .. entry.id)
         if entry.inflight then finish(entry.inflight, "cancelled") end
@@ -552,6 +595,7 @@ end
 
 function Service:stop()
     self:cancel()
+    self.hostSamples = {}
     if self.config.saves then self.config.saves:travel() end
     local published = self.wire.read("host")
     if published and published.session == self.session then self.wire.write("host") end
