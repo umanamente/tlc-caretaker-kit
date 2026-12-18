@@ -42,6 +42,23 @@ print(string.format("SDK %s, host status %s\n", state.clientVersion, state.statu
 
 **Contexts and chords.** `gameplay` requires a local controller and pawn in gameplay. `any` permits menu/local invocations on the title or pause screen. Even for `any`, a physical hotkey needs suitable gameplay input. A rejected context gives `input_context_unavailable`. A chord ends with a UE4SS `Key` name in uppercase, optionally preceded by `Ctrl`, `Shift` or `Alt`. Modifier spelling is case-sensitive. The client canonicalizes their order. For example, `Ctrl+Shift+F7` is a valid default. Query `bindings.get` after a rebind or clear. [Single-action implementation](../../demos/CaretakerKitDemoBeta/Scripts/main.lua)
 
+**Host-managed shortcuts.** A host with extended key support can handle punctuation, keypad and lock key overrides for existing clients. It suspends the local binding and invokes the action through the existing `quickMenu` command. On SDK 1.1.0 and earlier, `bindings.get` then reports `route="host"` and `assigned=false`, as it does for a cleared shortcut. Use the Kit editor to inspect the host's choice. Keep the same handler available to both sources. A handler that only accepts `hotkey` will reject this path. The special `ownsInput` exception for closing a cursor-visible window applies only to actual hotkey events.
+
+```lua
+-- Run in the connected mod's startup code. The SDK owns the physical default.
+local count = 0
+local mark = assert(mod.actions.register("mark", {
+    label = "Mark location", context = "gameplay",
+    run = function(event)
+        count = count + 1
+        print(("Mark %d via %s\n"):format(count, event.source))
+    end,
+}))
+assert(mod.bindings.register(mark, { default = "F8" }))
+```
+
+In gameplay, F8 logs one `hotkey` invocation. In **Mod Settings → Shortcuts**, choose Ctrl and Semicolon from the list and confirm. Ctrl and Semicolon now log one `quickMenu` invocation and F8 is inactive. Restore the default to reactivate F8. Older hosts lack the list and can still use F8. A standalone start also uses F8.
+
 ## Pages, images and the quick menu
 
 | Operation | Contract |
