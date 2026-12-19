@@ -177,12 +177,29 @@ def update_unreleased():
     update_changelog(ROOT / "sdk/CHANGELOG.md", "Unreleased", bullets(sdk_changes))
 
 
-def release_notes(version):
-    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+def release_notes(version, text=None):
+    if text is None:
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     match = re.search(rf"^## {re.escape(version)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not match:
         raise ValueError(f"Missing host changelog section {version}")
     return match[1].strip() + "\n"
+
+
+def game_compatibility_notes(config, version):
+    target = config["testTarget"]
+    # The original public tags recorded the build ID and loader revision only.
+    game = target.get("gameVersion") or {27024100: "Update 7"}.get(target["steamBuild"])
+    label = f"The Last Caretaker {game}" if game else "The Last Caretaker"
+    lines = [f"- Targets {label} (Steam BuildID {target['steamBuild']}); UE4SS revision {target['ue4ssCommit']}."]
+    tests = [test for test in config.get("gameplayTests", []) if test["hostVersion"] == version]
+    for test in tests:
+        lines.append(f"- Tested in game on The Last Caretaker {test['gameVersion']} "
+                     f"(Steam BuildID {test['steamBuild']}); UE4SS revision {test['ue4ssCommit']}; "
+                     f"{test['date']}.")
+    if not tests:
+        lines.append("- In-game testing: no successful test recorded for this release.")
+    return lines
 
 
 def prepare(selection, repository):
@@ -214,7 +231,8 @@ def prepare(selection, repository):
     sdk_heading = sdk if selection["sdk_changed"] else "Unreleased"
     update_changelog(ROOT / "sdk/CHANGELOG.md", sdk_heading, selection["sdk_notes"])
     status = "updated to" if selection["sdk_changed"] else "unchanged at"
-    update_changelog(ROOT / "CHANGELOG.md", host, [*selection["host_notes"], f"- Bundled SDK: {status} {sdk}."])
+    update_changelog(ROOT / "CHANGELOG.md", host, [*selection["host_notes"], f"- Bundled SDK: {status} {sdk}.",
+                                                    *game_compatibility_notes(config, host)])
 
 
 def checksums(archives):

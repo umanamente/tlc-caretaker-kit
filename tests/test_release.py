@@ -139,6 +139,15 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(sdk_log.read_text(encoding="utf-8"), sdk_pending)
         self.assertEqual(host_notes.count("ship the host and its private SDK"), 1)
 
+    def test_release_gameplay_notes_are_version_specific(self):
+        config = self.read("project.json")
+        config["gameplayTests"] = [{"hostVersion": self.host, "gameVersion": "Update 7", "steamBuild": 27024100,
+                                    "ue4ssCommit": "527a483b", "date": "2026-12-01"}]
+        self.assertIn("Tested in game on The Last Caretaker Update 7", "\n".join(release.game_compatibility_notes(config, self.host)))
+        self.assertIn("no successful test recorded", "\n".join(release.game_compatibility_notes(config, release.next_version(self.host, release.PATCH))))
+        self.commit("ci(release): synchronize Nexus changelogs")
+        self.assertIsNone(json.loads(self.cli("plan")))
+
     def test_pull_request_and_push_require_sdk_classification(self):
         self.append("sdk/CaretakerKitClient.lua", "-- Unclassified fixture")
         self.commit("fix(menu): update the wrong component")
@@ -247,3 +256,29 @@ class NexusMainFileTest(unittest.TestCase):
             versions.append({"category": "main", "version": "1.10.0"})
             with self.assertRaisesRegex(ValueError, "newer"):
                 nexus_release.needs_upload("1.2.0", "10", "20")
+
+    def test_existing_changelog_is_completed_and_retry_does_not_duplicate(self):
+        saved = {"Preserve this existing note"}
+        expected = ["Preserve this existing note", "Targets Update 7", "In-game testing pending"]
+        with patch.object(nexus_release, "tagged_notes", return_value=expected), \
+                patch.object(nexus_release, "existing_notes", side_effect=lambda *_: saved.copy()), \
+                patch.object(nexus_release, "nexus_request") as request:
+            def append(path, payload):
+                self.assertEqual(path, "mods/10/changelogs")
+                self.assertEqual(payload["version"], "1.0.0")
+                saved.update(payload["changelog"].splitlines())
+            request.side_effect = append
+            nexus_release.sync_changelog("v1.0.0", "10")
+            nexus_release.sync_changelog("v1.0.0", "10")
+            request.assert_called_once()
+        self.assertEqual(saved, set(expected))
+
+    def test_backfill_includes_archived_versions_without_uploading(self):
+        versions = [{"version": "1.0.0", "category": "archived"}, {"version": "1.1.0", "category": "main"}]
+        with patch.object(nexus_release, "run", return_value="v1.0.0\nv1.1.0"), \
+                patch.object(nexus_release, "file_versions", return_value=versions), \
+                patch.object(nexus_release, "sync_changelog") as sync, \
+                patch.object(nexus_release, "download_player") as download:
+            nexus_release.backfill_changelogs("10", "20")
+            self.assertEqual([call.args for call in sync.call_args_list], [("v1.0.0", "10"), ("v1.1.0", "10")])
+            download.assert_not_called()

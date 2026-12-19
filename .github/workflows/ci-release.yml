@@ -10,10 +10,10 @@ on:
       operation:
         description: Release operation
         type: choice
-        options: [bootstrap, resume]
+        options: [bootstrap, resume, changelog]
         required: true
       tag:
-        description: Existing host tag for resume
+        description: Existing host tag for resume or changelog (blank for all changelogs)
         type: string
 
 permissions:
@@ -28,7 +28,7 @@ defaults:
 
 jobs:
   check:
-    if: github.event_name != 'workflow_dispatch' || inputs.operation != 'resume'
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'bootstrap'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -155,8 +155,9 @@ jobs:
   nexus:
     needs: release
     if: >-
-      !cancelled() && needs.release.result == 'success' &&
-      needs.release.outputs.tag && vars.NEXUSMODS_FILE_ID != ''
+      !cancelled() && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch &&
+      ((needs.release.result == 'success' && needs.release.outputs.tag && vars.NEXUSMODS_FILE_ID != '') ||
+       (github.event_name == 'workflow_dispatch' && inputs.operation == 'changelog'))
     runs-on: ubuntu-latest
     environment: nexus
     permissions:
@@ -164,20 +165,23 @@ jobs:
     concurrency:
       group: caretaker-kit-nexus-main-file
       cancel-in-progress: false
+    env:
+      NEXUSMODS_MOD_ID: ${{ vars.NEXUSMODS_MOD_ID }}
+      NEXUSMODS_FILE_ID: ${{ vars.NEXUSMODS_FILE_ID }}
+      TAG: ${{ needs.release.outputs.tag || inputs.tag }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Select and verify the player ZIP from the GitHub Release
         id: player
+        if: inputs.operation != 'changelog'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release.outputs.tag }}
-          NEXUSMODS_MOD_ID: ${{ vars.NEXUSMODS_MOD_ID }}
-          NEXUSMODS_FILE_ID: ${{ vars.NEXUSMODS_FILE_ID }}
           NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
-        run: python3 tools/nexus_release.py "$TAG"
+        run: python3 tools/nexus_release.py prepare "$TAG"
       - name: Upload the player ZIP to the Nexus Main File
         if: steps.player.outputs.archive
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
@@ -190,3 +194,18 @@ jobs:
           category: main
           archive_existing_version: true
           update_mod_version: true
+      - name: Verify the Main File and synchronize its changelog
+        if: inputs.operation != 'changelog'
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: python3 tools/nexus_release.py verify "$TAG"
+      - name: Restore changelogs for existing releases
+        if: inputs.operation == 'changelog'
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: |
+          if [[ -n "$TAG" ]]; then
+            python3 tools/nexus_release.py backfill "$TAG"
+          else
+            python3 tools/nexus_release.py backfill
+          fi

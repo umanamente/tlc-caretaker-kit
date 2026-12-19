@@ -35,3 +35,14 @@ To resume after tags have been pushed, select **resume** on the default branch a
 For the first release, take `CaretakerKit-<hostVersion>-player.zip` from the verified GitHub Release and add it to the Caretaker Kit page as its Main File. The developer SDK, demos and offline guides are available together in the SDK ZIP on GitHub.
 
 To enable subsequent Nexus uploads, set the repository variables `NEXUSMODS_MOD_ID` and `NEXUSMODS_FILE_ID` to the Nexus API IDs of this mod and its player Main File. Set `NEXUSMODS_API_KEY` as a secret in the `nexus` environment. The job runs after GitHub publication when the repository file ID is configured. It downloads the exact player asset from that tag, checks its SHA-256 and uploads it as the new main version. Resuming the same release skips an existing main version. A newer main version prevents a downgrade.
+
+The Nexus job verifies the main file and synchronizes the changelog from the tagged host release after upload, including when the file is already present. Existing changelog lines are preserved. To restore changelogs without building, tagging or uploading packages, run **CI and release → Run workflow → changelog** on the default branch. Leave the tag blank to restore all published host versions, or enter one existing tag.
+
+Set `testTarget` in `project.json` to the target game version, Steam BuildID and UE4SS revision. After a successful in-game test, record the tested environment under `gameplayTests` for the intended host release, for example:
+
+```json
+{"hostVersion": "1.5.0", "gameVersion": "Update 7", "steamBuild": 27024100,
+ "ue4ssCommit": "527a483b", "date": "2026-12-01"}
+```
+
+Use observed values and record multiple entries when testing multiple environments. CI generates compatibility notes from the target and the test records matching the host version. A missing test record is reported explicitly. CI's automated tests do not count as an in-game test.

@@ -4,7 +4,9 @@
   "recommendedClient": "1.1.0",
   "sdkUrl": "https://github.com/umanamente/tlc-caretaker-kit/releases/download/v1.2.0/CaretakerKit-SDK-1.1.0.zip",
   "testTarget": {
+    "gameVersion": "Update 7",
     "steamBuild": 27024100,
     "ue4ssCommit": "527a483b"
-  }
+  },
+  "gameplayTests": []
 }
