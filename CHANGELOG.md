@@ -2,6 +2,10 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## Unreleased
+
+- synchronize Nexus changelogs for existing and future releases
+
 ## 1.4.0
 
 - link to Caretaker Kit on Nexus Mods
