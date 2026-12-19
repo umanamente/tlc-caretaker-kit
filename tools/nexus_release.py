@@ -7,7 +7,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from release import CHECKSUMS, DIST, ROOT, checksums, game_compatibility_notes, release_notes, run, stable_tag
+from release import CHECKSUMS, DIST, ROOT, checksums, game_compatibility_notes, manifest, release_notes, run, stable_tag
 
 
 def nexus_request(path, payload=None):
@@ -54,6 +54,9 @@ def tagged_notes(tag):
         raise ValueError("Tag and host version disagree")
     notes = release_notes(version, run("git", "show", tag + ":CHANGELOG.md") + "\n")
     lines = notes.splitlines() + game_compatibility_notes(config, version)
+    historical_check = manifest().get("historicalPreReleaseChecks", {}).get(version)
+    if historical_check:
+        lines.append(historical_check)
     return list(dict.fromkeys(re.sub(r"^- ", "", line.strip()) for line in lines if line.strip()))
 
 

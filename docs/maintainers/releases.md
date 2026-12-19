@@ -46,3 +46,5 @@ Set `testTarget` in `project.json` to the target game version, Steam BuildID and
 ```
 
 Use observed values and record multiple entries when testing multiple environments. CI generates compatibility notes from the target and the test records matching the host version. A missing test record is reported explicitly. CI's automated tests do not count as an in-game test.
+
+The `historicalPreReleaseChecks` entries preserve recovered notes about tests of earlier release candidates. The Nexus changelog workflow includes those notes alongside the tagged release's target and recorded test status.

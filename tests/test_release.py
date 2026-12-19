@@ -245,6 +245,15 @@ class ReleaseTest(unittest.TestCase):
 
 
 class NexusMainFileTest(unittest.TestCase):
+    def test_tagged_changelog_includes_recovered_pre_release_checks(self):
+        config = {"hostVersion": "1.0.0", "testTarget": {"steamBuild": 27024100, "ue4ssCommit": "527a483b"}}
+        with patch.object(nexus_release, "run", side_effect=[json.dumps(config), "## 1.0.0\n\n- Initial release"]), \
+                patch.object(nexus_release, "manifest", return_value={"historicalPreReleaseChecks": {"1.0.0": "Pre-release check"}}):
+            notes = nexus_release.tagged_notes("v1.0.0")
+        self.assertIn("Initial release", notes)
+        self.assertIn("Pre-release check", notes)
+        self.assertIn("Targets The Last Caretaker Update 7 (Steam BuildID 27024100); UE4SS revision 527a483b.", notes)
+
     def test_new_version_retry_wrong_target_and_downgrade(self):
         versions = [{"category": "main", "version": "1.0.0"}]
         data = {"mods/10/files": {"mod_files": [{"id": 20}]}, "mod-files/20/versions": {"versions": versions}}
