@@ -5,6 +5,7 @@ GitHub Actions generates entries from Conventional Commits on the default branch
 ## Unreleased
 
 - synchronize Nexus changelogs for existing and future releases
+- retain recovered pre-release gameplay checks
 
 ## 1.4.0
 
