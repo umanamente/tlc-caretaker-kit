@@ -617,7 +617,17 @@
       input.min = options.length ? 0 : field.min; input.max = options.length ? options.length-1 : field.max;
       input.step = options.length ? 1 : (field.step ?? (field.integer ? 1 : "any"));
       const scale = element("div","field-scale"), ticks = element("div","field-ticks");
-      const output = element("output","field-reading");
+      const output = element("output"), reading = element("div","field-reading");
+      // Invisible copies of the widest readings keep the track in place while the value changes.
+      const readings = options.length ? options.map(opt => opt.label)
+        : [field.min, field.max, field.min + (field.step ?? 0), field.max - (field.step ?? 0), field.defaultValue, field.value]
+          .map(value => String(Number((Number(value) || 0).toFixed(6))));
+      for (const text of [...new Set(readings)].sort((a,b) => b.length - a.length).slice(0,6)) {
+        const size = element("span","",text);
+        size.setAttribute("aria-hidden","true");
+        reading.append(size);
+      }
+      reading.append(output);
       input.oninput = () => choose(options.length ? options[input.valueAsNumber].id : input.value);
       const rail = element("div","field-rail");
       const track = sliderTrack(input);
@@ -635,7 +645,7 @@
         });
         scale.append(ticks);
       }
-      root.append(scale,output);
+      root.append(scale,reading);
       paint = () => {
         const pos = options.findIndex(o => equalValue(field,o.id,current));
         // Leave an old off-grid value intact until the player chooses a stop.

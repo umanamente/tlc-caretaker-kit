@@ -45,7 +45,9 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 .field-tick { grid-area:1 / 1; justify-self:start; position:relative; transform:translateX(-50%) }
 .field-tick,.field-symbol { background:none; border:0; padding:2px 4px; color:var(--muted) }
 .field-tick[aria-pressed=true],.field-symbol:hover { color:var(--aqua) }
-.field-reading { min-width:3ch; text-align:right; font-variant-numeric:tabular-nums }
+.field-reading { display:inline-grid; min-width:3ch; max-width:100%; text-align:right; font-variant-numeric:tabular-nums }
+.field-reading > * { grid-area:1 / 1; min-width:0; overflow-wrap:anywhere }
+.field-reading > span { visibility:hidden; height:0; overflow:hidden }
 .field-unit { border-left:1px solid var(--line); padding-left:7px; color:var(--aqua); font-size:.85em }
 .field-tag { color:var(--gold); padding-inline:4px; font-size:.85em }
 .preference-help { display:inline-block; }

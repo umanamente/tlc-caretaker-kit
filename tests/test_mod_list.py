@@ -501,6 +501,22 @@ class ModListBrowserTest(unittest.TestCase):
                 self.assertGreater(sizes["height"], 150)
                 self.assertLessEqual(sizes["page"], 0)
 
+    def test_slider_track_keeps_its_place_as_the_reading_grows(self):
+        page = self.open({"alpha": None}, initialMod="alpha")
+        self.model["preferences"][0]["fields"] = [
+            dict(id="alpha/a/amount", label="Amount", type="number", widget="slider", value=5, defaultValue=5, min=0, max=1000, step=0.5),
+            dict(id="alpha/a/mode", label="Mode", type="enum", widget="slider", value="off", defaultValue="off",
+                 options=[dict(id="off", label="Off"), dict(id="far", label="As far as possible"), dict(id="on", label="On")])]
+        page.evaluate("model => ckModsUpdate(model)", self.model)
+        for index, values in ((0, ("5", "12.5", "1000", "999.5")), (1, ("0", "1", "2"))):
+            slider = page.locator('input[type="range"]').nth(index)
+            boxes = set()
+            for value in values:
+                slider.evaluate("(node, value) => { node.value = value; node.dispatchEvent(new Event('input')) }", value)
+                box = slider.bounding_box()
+                boxes.add((round(box["x"], 1), round(box["width"], 1)))
+            self.assertEqual(len(boxes), 1, boxes)
+
 
 if __name__ == "__main__":
     unittest.main()
