@@ -41,8 +41,8 @@ The Nexus job verifies the main file and synchronizes the changelog from the tag
 Set `testTarget` in `project.json` to the target game version, Steam BuildID and UE4SS revision. After a successful in-game test, record the tested environment under `gameplayTests` for the intended host release, for example:
 
 ```json
-{"hostVersion": "1.5.0", "gameVersion": "Update 7", "steamBuild": 27024100,
- "ue4ssCommit": "527a483b", "date": "2026-12-01"}
+{"hostVersion": "1.5.0", "gameVersion": "Update 8", "steamBuild": 27464364,
+ "ue4ssCommit": "527a483b", "date": "2026-12-23"}
 ```
 
 Use observed values and record multiple entries when testing multiple environments. CI generates compatibility notes from the target and the test records matching the host version. A missing test record is reported explicitly. CI's automated tests do not count as an in-game test.

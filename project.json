@@ -4,11 +4,19 @@
   "recommendedClient": "1.1.0",
   "sdkUrl": "https://github.com/umanamente/tlc-caretaker-kit/releases/download/v1.2.0/CaretakerKit-SDK-1.1.0.zip",
   "testTarget": {
-    "gameVersion": "Update 7",
-    "steamBuild": 27024100,
+    "gameVersion": "Update 8",
+    "steamBuild": 27464364,
     "ue4ssCommit": "527a483b"
   },
-  "gameplayTests": [],
+  "gameplayTests": [
+    {
+      "hostVersion": "1.5.0",
+      "gameVersion": "Update 8",
+      "steamBuild": 27464364,
+      "ue4ssCommit": "527a483b",
+      "date": "2026-12-23"
+    }
+  ],
   "historicalPreReleaseChecks": {
     "1.0.0": "Pre-release gameplay check confirmed that layouts with 64 actions and their colors were saved. The exact game build used for that check was not recorded.",
     "1.1.0": "Pre-release gameplay checks confirmed the shortcut conflict indicators and double-cursor fix. The exact game build used for those checks was not recorded.",
