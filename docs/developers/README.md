@@ -100,7 +100,7 @@ local scan = assert(mod.settings.define("scan", {
 | --- | --- | --- |
 | Boolean | Toggle | `valueType="boolean"` |
 | Number or integer, free or bounded | Numeric input, bounded slider | `domain={kind="range",min=0,max=100,step=5}`. Each constraint is optional for numeric input. A range slider needs both bounds. |
-| Typed choices | Dropdown, segmented buttons, numeric stepped slider | `domain={kind="choices",values=...}` and `ui={widget="select"}`, `"segments"` or `"slider"`. Use scalar values or `{value=...,label=...}` entries. A discrete slider has one position per option. |
+| Typed choices | Dropdown, segmented buttons, numeric stepped slider | `domain={kind="choices",values=...}` and `ui={widget="select"}`, `"segments"` or `"slider"`. Use scalar values or `{value=...,label=...}` entries. A discrete slider has one position per option. Up to eight options also get captions under the stops. When the captions would touch, Kit gives the slider the whole row, then hides the ones that still do not fit. The current choice is always shown beside the slider. Keep captions short. |
 | Several string choices | Checkboxes | Set `multiple=true`, use a table of IDs for the default and `ui={widget="checkboxes"}`. The SDK getter returns a table in declaration order. Storage adapters receive comma-separated IDs. |
 | String | Single-line input, textarea, RGB color picker, positive count or “All” | Use `"input"`, `"textarea"`, `"color"` or `"quantity"`. Colors use `#RRGGBB`. Quantity values are strings. |
 

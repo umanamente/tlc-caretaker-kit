@@ -302,6 +302,55 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(scales.nth(3).get_by_role("slider").get_attribute("step"),"1")
         self.assertLessEqual(scales.nth(3).locator(".field-stop").count(),17)
 
+    def test_captions_of_named_stops_never_overlap(self):
+        page = self.open_page("en")
+        for name in ("mods.css", "game_input.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/" + name].decode())
+        def slider(id, *labels):
+            return dict(id="paintmanager/display/" + id, label=id, type="enum", widget="slider", value="0", defaultValue="0",
+                        options=[dict(id=str(n), label=label) for n, label in enumerate(labels)])
+        fields = [slider("Short", "35", "40", "45", "50"),
+                  slider("Named", "No storms", "Rare", "Half as often", "Slightly fewer", "Original"),
+                  slider("Crowded", *(f"Every {n} hours of play" for n in range(1, 9))),
+                  slider("Endless", "A single caption that is wider than the whole settings window " * 3, "End"),
+                  slider("Middle", "Low", "A middle caption that is wider than the whole settings window " * 3, "High"),
+                  slider("Single", "Only")]
+        group = dict(id="paintmanager/display", mod="paintmanager", label="PaintManager", status="ready", version="1", fields=fields)
+        page.set_viewport_size(dict(width=1280, height=900))
+        page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+        def rows():
+            return page.evaluate("""() => [...document.querySelectorAll('.preference-row')].map(row => {
+                const scale = row.querySelector('.field-scale').getBoundingClientRect(), last = row.querySelectorAll('.field-tick').length - 1;
+                const stops = [...row.querySelectorAll('.field-stop')].map(node => node.getBoundingClientRect().left + 1);
+                const shown = [...row.querySelectorAll('.field-tick')].map((node,i) => ({i,rect:node.getBoundingClientRect()}))
+                    .filter(item => item.rect.width);
+                return {wide:row.classList.contains('wide-choices'), last, shown:shown.map(item => item.i),
+                    under:shown.every(({i,rect}) => !stops.length || rect.left <= stops[i] && stops[i] <= rect.right),
+                    gaps:shown.slice(1).map((item,n) => item.rect.left - shown[n].rect.right),
+                    inside:shown.every(({rect}) => rect.left >= scale.left - 5 && rect.right <= scale.right + 5)};
+            })""")
+        sizes = ((1280, 900), (1920, 1080), (760, 900), (500, 900), (1280, 900))
+        for width, height in sizes:
+            with self.subTest(width=width):
+                page.set_viewport_size(dict(width=width, height=height))
+                page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                short, named, crowded, endless, middle, single = found = rows()
+                for row in found:
+                    self.assertTrue(row["inside"] and row["under"], row)
+                    self.assertTrue(all(gap >= -0.5 for gap in row["gaps"]), row)
+                self.assertEqual((short["wide"], short["shown"]), (False, [0, 1, 2, 3]))
+                self.assertEqual((single["wide"], single["shown"]), (False, [0]))
+                self.assertEqual({0, named["last"]} - set(named["shown"]), set())
+                self.assertEqual(endless["shown"], [])
+                self.assertEqual(middle["shown"], [0, 2])
+                if width >= 760:
+                    self.assertEqual({0, crowded["last"]} - set(crowded["shown"]), set())
+                if width >= 1280:
+                    self.assertEqual((named["wide"], named["shown"]), (True, [0, 1, 2, 3, 4]))
+                    self.assertLess(len(crowded["shown"]), 8)
+        page.get_by_role("button", name="Half as often", exact=True).click()
+        self.assertEqual(page.get_by_role("slider", name="Named").get_attribute("aria-valuetext"), "Half as often")
+
     def test_gameplay_action_offers_apply_discard_and_stay_with_drafts(self):
         page = self.open_page("en")
         action = dict(id="sample/open",mod="sample",label="Open paint window",page="Sample",available=True,gameplay=True)

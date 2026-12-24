@@ -636,7 +636,7 @@
       input.onclick = () => {
         if (input.classList.contains("legacy-position")) choose(options[input.valueAsNumber].id);
       };
-      // Long catalogs still use the slider. Only draw individual stops when the labels fit.
+      // Long catalogs still use the slider. fitCaptions makes room for the captions of short ones.
       if (options.length && options.length <= 8) {
         options.forEach((opt,i) => {
           const tick = button(opt.label,"field-tick",null,() => choose(opt.id));
@@ -689,6 +689,39 @@
     }
     if (field.unit) root.append(element("span","field-unit",field.unit === "meter" ? ckText("m") : field.unit));
     return {root,set,focus:() => root.querySelector("input:not([hidden]),select,button,textarea")?.focus()};
+  }
+  // A slider whose captions would touch takes the whole row. If that is still too narrow,
+  // keep the ends and the captions that fit between them. The reading always names the current stop.
+  function fitCaptions() {
+    for (const ticks of byId("fields").querySelectorAll(".field-ticks")) {
+      const row = ticks.closest(".preference-row"), captions = [...ticks.children], last = captions.length - 1;
+      const fitting = wide => {
+        row.classList.toggle("wide-choices",wide);
+        for (const node of captions) { node.hidden = false; node.style.removeProperty("--shift"); }
+        const scale = ticks.parentElement.getBoundingClientRect();
+        // The caption's padding may reach past the ends of the scale. Its text may not.
+        const from = scale.left - 4, to = scale.right + 4;
+        const spans = captions.map(node => {
+          const box = node.getBoundingClientRect(), shift = Math.max(from - box.left,0) + Math.min(to - box.right,0);
+          return {shift,left:box.left + shift,right:box.right + shift};
+        });
+        const kept = new Set(), end = last ? spans[last].left : to + 1;
+        if (spans[0].right > end) return kept;
+        kept.add(0).add(last);
+        let edge = spans[0].right;
+        for (let i = 1; i < last; i++) {
+          const {left,right} = spans[i], nudge = edge > left ? edge - left : Math.min(end - right,0);
+          // A caption may move a little while its stop stays above it.
+          if (Math.abs(nudge) > (right - left) / 4 || left + nudge < edge || right + nudge > end) continue;
+          spans[i].shift += nudge; kept.add(i); edge = right + nudge;
+        }
+        captions.forEach((node,i) => { if (spans[i].shift) node.style.setProperty("--shift",spans[i].shift + "px"); });
+        return kept;
+      };
+      let kept = fitting(false);
+      if (kept.size < captions.length) kept = fitting(true);
+      captions.forEach((node,i) => { node.hidden = !kept.has(i); });
+    }
   }
   function visibleSetting(field, hidden) {
     if (field.alwaysVisible || field.id === revealedField) return true;
@@ -1024,6 +1057,7 @@
       }
     }
     else keys.forEach(action => showShortcut(host,action));
+    fitCaptions();
     host.scrollTop = scrollTop;
     if (focus) byId(focus)?.focus({preventScroll:true});
     updateFooter();
@@ -1053,6 +1087,7 @@
     drafts.clear(); status(ckText("Unsaved changes discarded.")); render();
   };
   status();
+  window.addEventListener("resize",fitCaptions);
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       const tips = document.querySelectorAll(".preference-help:not(.dismissed):is(.pinned,:hover,:focus-within)");
