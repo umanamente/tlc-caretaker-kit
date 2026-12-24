@@ -66,12 +66,14 @@ In gameplay, F8 logs one `hotkey` invocation. In **Mod Settings → Shortcuts**,
 | `mod.ui.registerPage(id, {label=…, buttons={…}})` | Returns a page registration. Order the buttons by local action ID, action handle or `{action=ref,image=picture}`. Up to four pages per mod and 24 buttons per page. Possible failures include `invalid_page`, `page_limit`, `unknown_action`, `invalid_row_image` and `page_images_too_large`. The host can also list actions without a page. |
 | `mod.ui.image(path, alt)` | Loads a PNG, JPEG or WebP relative to the installed mod root. Give useful alt text or an empty string for decorative artwork (the default). Returns an image table usable as `row.image` or `nil, reason`. Maximum 18 KiB per source image and 32 KiB per encoded page image record, including metadata. |
 | `mod.ui.setIcon(spec)` | Pass a catalog ID, `{file="UI/icon.svg"}` or `nil` to clear. The settings-list icon accepts UTF-8 SVG, PNG, JPEG or WebP up to 8 KiB. An unknown catalog ID displays the fallback ring. Returns `true` or `nil, reason`, for example `invalid_mod_icon` or `disconnected`. The developer ZIP contains `SDK/CaretakerKit-IconCatalog.html`. |
+| `mod.ui.setCategory(category, nested)` | Suggest a place in the settings list. Pass a built-in category ID or your own `{id="author.mods",label="Author's Mods"}`. The optional `nested` table has the same form and adds one nested level. Pass `nil` to clear. Labels accept text or a `mod.i18n` key. Returns `true` or `nil, reason`, for example `invalid_category` or `disconnected`. Players can move the mod. [Built-in IDs](README.md#mod-categories-in-the-settings-list) |
 | `mod.quickMenu.offer(ref, options)` | Offers an existing action. Returns `true` or `nil, "invalid_offer"` / `"invalid_offer_style"`. All options are optional. `defaultPinned` defaults to true. Set it false for a catalog offer. `direction` can be `N`, `NE`, `E`, `SE`, `S`, `SW`, `W` or `NW`. Initial placement respects existing player assignments. |
 
 Use forward slashes for mod-relative image paths (up to 240 bytes). A valid quick-menu `icon` is a **cooked Unreal object path**, such as `/Game/MyMod/UI/T_Beacon.T_Beacon`. Use `text` for a fallback of one to four Unicode characters. `background` and `foreground` take `#RRGGBB` values. A settings icon, an illustration on a row and a wheel icon use different formats. [Illustrated row and wheel recipes](README.md#images-in-settings-rows)
 
 ```lua
 assert(mod.ui.setIcon("tools"))
+assert(mod.ui.setCategory("tools"))
 local picture, reason = mod.ui.image("UI/beacon.webp", "Beacon status")
 if not picture then print("Beacon illustration: " .. tostring(reason) .. "\n") end
 assert(mod.ui.registerPage("main", { label = "Beacon", buttons = {{ action = report, image = picture }} }))
@@ -102,6 +104,7 @@ Pass a namespace, integer major and feature separately, for example `mod:support
 | `bindings.1.route` / `bindings.1.controllerKeys` | Shared routes and player overrides / controller-key sampling for live rebinds | Default SDK shortcut remains usable standalone. Sampling needs the UE4SS frame loop. |
 | `ui.1.registerPage` / `ui.1.providerValues` | Ordered mod pages / dynamic legacy value text | The mod's own interface can call its actions directly. |
 | `ui.1.rowImages` / `ui.1.modIcons` | Row illustrations / icons for the mod list | Older hosts can still show text and actions. |
+| `ui.1.modCategories` | Suggested categories in the mod list | Older hosts show a plain list. |
 | `quickMenu.1.offer` / `quickMenu.1.appearance` | Wheel or list inclusion / optional appearance and preferred direction | Local bindings are independent of quick-menu offers. |
 | `settings.1.define` / `settings.1.async` | Basic settings editor / acknowledgement of deferred writes | Session, local and custom providers can be used by the mod itself. Older editors only expose supported groups. |
 | `settings.1.scoped` | Native profile/world data and persistence status | Wait for `ready` before using scoped values. Choose a local store for settings that must always work standalone. |

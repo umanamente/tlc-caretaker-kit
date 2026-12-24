@@ -75,8 +75,11 @@ class DeveloperExamplesTest(unittest.TestCase):
         self.engine.ticks()
         beacon.execute("press(Key.F10)")
         self.engine.ticks()
-        host = self.engine.host(features="actions.1.register,bindings.1.route,ui.1.registerPage,settings.1.define,settings.2.fields")
+        host = self.engine.host(features="actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.modCategories,"
+                                         "settings.1.define,settings.2.fields")
         self.engine.ticks()
+        category = host.eval('service.clients["example.beacon-log"].category')
+        self.assertEqual((category.id, category.nested.id, category.nested.label), ("tools", "example.logs", "Logs"))
         host.execute("""
             local client = service.clients["example.beacon-log"]
             local group = client.settings.display
@@ -243,13 +246,13 @@ class DeveloperExamplesTest(unittest.TestCase):
 
     def test_sdk_readme_examples_can_apply_repeated_edits_from_the_host(self):
         readme = (self.root / "SDK/README.md").read_text(encoding="utf-8")
-        setup, json_group, ini_group = re.findall(r"```lua\n(.+?)\n```", readme, re.DOTALL)
+        setup, category, json_group, ini_group = re.findall(r"```lua\n(.+?)\n```", readme, re.DOTALL)
         for name, group in (("json", json_group), ("ini", ini_group)):
             with self.subTest(storage=name):
                 self.engine = Engine()
                 lua = self.sandbox("BeaconLog")
                 lua.globals().modRoot = (self.root / "Mods/BeaconLog").as_posix()
-                lua.execute(setup + "\n" + group)
+                lua.execute("\n".join((setup, category, group)))
                 self.engine.ticks()
                 lua.execute("press(Key.F10)")
                 self.engine.ticks()

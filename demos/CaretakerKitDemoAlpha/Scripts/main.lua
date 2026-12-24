@@ -2,6 +2,7 @@ local client = require("ck_demo_alpha.vendor.CaretakerKitClient")
 local mod, reason = client.connect({ modId = "caretakerkit.demo.alpha", modVersion = "0.1.0" })
 assert(mod, reason)
 if mod.ui.setIcon then assert(mod.ui.setIcon("tools")) end
+if mod.ui.setCategory then assert(mod.ui.setCategory("tools")) end
 
 if mod.settings then
     assert(mod.settings.define("display", {

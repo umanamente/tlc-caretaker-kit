@@ -123,6 +123,13 @@ local function clientModel(wire, current, id, packet, protocol, features, offere
             end
         end
     end
+    if features["ui.1.modCategories"] and wire.identifier(packet.category) then
+        entry.category = { id = packet.category:lower(), label = wire.label(packet.categoryLabel) }
+        local label = wire.label(packet.subcategoryLabel)
+        if label and wire.identifier(packet.subcategory) then
+            entry.category.nested = { id = packet.subcategory:lower(), label = label }
+        end
+    end
     for key, value in pairs(packet) do
         local actionId = key:match("^a%.(.+)$")
         if actionId and features["actions.1.register"] and wire.identifier(actionId) then

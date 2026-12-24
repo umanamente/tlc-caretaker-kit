@@ -57,6 +57,12 @@ end
 
 The default shortcut works during gameplay with or without Kit. Register it once through the SDK so each press reaches the handler once. Kit calls the page callback once per compatible host session. For an existing mod, add `mod:disconnect()` to its current unload handler alongside its other cleanup.
 
+Suggest a category for the mod list in Mod Settings. Kit translates its built-in categories, and players can move the mod. [Built-in categories](../docs/developers/README.md#mod-categories-in-the-settings-list)
+
+```lua
+assert(mod.ui.setCategory("tools"))
+```
+
 ## Add settings
 
 Call `mod.settings.define` after connecting. Omitting `storage` gives the group a per-user JSON file under `%LOCALAPPDATA%/CaretakerKit/mods/<modId>/`. For example, the display group below uses `mods/example.beacon-log/display.json`. Choose `"session"` for in-memory values. This example keeps a boolean in sync with a setting the player can edit in Kit.

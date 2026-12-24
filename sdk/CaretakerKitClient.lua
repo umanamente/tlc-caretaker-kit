@@ -17,7 +17,7 @@ local ASYNC_SETTINGS = "settings.1.async"
 local SCOPED_SETTINGS = "settings.1.scoped"
 local FIELD_SETTINGS = "settings.2.fields"
 local PAUSE_SETTINGS = "settings.2.pausePolling"
-local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
+local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,ui.1.modCategories,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
     .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
@@ -126,6 +126,15 @@ local function modIconSource(src)
     local length = #data + #padding
     if length % 4 ~= 0 or length / 4 * 3 - #padding > MAX_MOD_ICON_BYTES then return end
     if mime == "svg+xml" or rowImage({ src = src, alt = "" }) then return src end
+end
+
+-- Check one level of a mod-list category. A built-in category is an ID; an author's own needs a label.
+-- IDs ignore case so several mods can share a category. Keep the label's source for live translations.
+local function categoryLevel(value, builtin)
+    if builtin and identifier(value) then return { id = value:lower() } end
+    if type(value) == "table" and identifier(value.id) and label(value.label) then
+        return { id = value.id:lower(), label = label(value.label), title = value.label }
+    end
 end
 
 -- Normalize a #RRGGBB wheel color to uppercase. An invalid color returns nil.
@@ -1955,6 +1964,15 @@ local function publish(state, target)
             fields.iconRevision = icon.revision
         end
     end
+    local category = state.category
+    if category then
+        requested["ui.1.modCategories"] = true
+        fields.category, fields.categoryLabel = category.id, label(category.title) or category.label
+        local nested = category.nested
+        if nested then
+            fields.subcategory, fields.subcategoryLabel = nested.id, label(nested.title) or nested.label
+        end
+    end
     for id, action in pairs(state.actions) do
         local binding = state.bindings[id]
         requested["actions.1.register"] = true
@@ -2019,8 +2037,9 @@ local function publish(state, target)
     local fieldKey = "client/" .. state.id
     local published = write(fieldKey, fields)
     if not published and (fields.requested or fields.modName) then
-        -- Optional diagnostics cannot displace registrations near the wire size limit.
+        -- Optional names and diagnostics cannot displace registrations near the wire size limit.
         fields.requested, fields.modName = nil, nil
+        fields.category, fields.categoryLabel, fields.subcategory, fields.subcategoryLabel = nil, nil, nil, nil
         published = write(fieldKey, fields)
     end
     if published then
@@ -2394,7 +2413,7 @@ local function registration(state, collection, id, item, remove)
 end
 
 -- Call client.connect({ modId = "author.mod", modVersion = "1.0.0", modName = "My Mod" }) from main.lua.
--- Use a stable unique ID and your mod's own version. modName is optional display text for diagnostics.
+-- Use a stable unique ID and your mod's own version. modName is the optional public name for the mod list and diagnostics.
 -- Returns the mod handle or nil, reason. Repeating the same ID and version in this copy reuses its handle.
 function Client.connect(options)
     if type(options) ~= "table" or not identifier(options.modId) or not version(options.modVersion) then
@@ -2752,6 +2771,27 @@ function Client.connect(options)
         end
         clearModIcon(state)
         state.icon = icon
+        changed(state)
+        return true
+    end
+
+    -- Suggest where the mod appears in the Mod Settings list, e.g. mod.ui.setCategory("power").
+    -- Pass a built-in category ID or your own { id = "my-mods", label = "My Mods" }.
+    -- An optional second { id = ..., label = ... } places the mod in a nested category.
+    -- Pass nil to clear it. The player can move the mod. Returns true or nil, reason.
+    function mod.ui.setCategory(category, nested)
+        if not state.active then return nil, "disconnected" end
+        local chosen
+        if category ~= nil then
+            chosen = categoryLevel(category, true)
+            if not chosen then return nil, "invalid_category" end
+        end
+        if nested ~= nil then
+            nested = chosen and categoryLevel(nested)
+            if not nested then return nil, "invalid_category" end
+            chosen.nested = nested
+        end
+        state.category = chosen
         changed(state)
         return true
     end

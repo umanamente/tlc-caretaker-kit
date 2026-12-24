@@ -6,9 +6,11 @@ function M.register(mod, client, modRoot)
         sourceLocale = "en", names = { en = "English", ru = "Русский" },
         catalogs = {
             en = { report = "Report beacon status", display = "Display", visible = "Show range",
-                radius = "Range", language = "Language", ["language.auto"] = "Game language" },
+                radius = "Range", language = "Language", ["language.auto"] = "Game language",
+                logs = "Logs" },
             ru = { report = "Показать состояние маяка", display = "Отображение", visible = "Показывать дальность",
-                radius = "Дальность", language = "Язык", ["language.auto"] = "Язык игры" },
+                radius = "Дальность", language = "Язык", ["language.auto"] = "Язык игры",
+                logs = "Журналы" },
         },
         picker = { widget = "segments" },
     }))

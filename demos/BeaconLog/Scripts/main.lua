@@ -18,6 +18,11 @@ end
 assert(preferences:onChanged(refresh))
 refresh(preferences)
 
+-- Suggest a nested category inside a built-in one. Kit translates "tools", the mod translates its own label.
+if mod.ui.setCategory then
+    assert(mod.ui.setCategory("tools", { id = "example.logs", label = text:key("logs") }))
+end
+
 local count = 0
 local report = assert(mod.actions.register("report", {
     label = text:key("report"), context = "any",
