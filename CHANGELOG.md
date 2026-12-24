@@ -2,10 +2,18 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
-## Unreleased
+## 1.5.0
 
 - synchronize Nexus changelogs for existing and future releases
 - retain recovered pre-release gameplay checks
+- suggest a category for the mod list
+- organize the mod list with categories and favorites
+- keep slider tracks in place while the value changes
+- keep slider captions apart and refresh the example wheel
+- confirm compatibility with The Last Caretaker Update 8
+- Bundled SDK: updated to 1.2.0.
+- Targets The Last Caretaker Update 8 (Steam BuildID 27464364); UE4SS revision 527a483b.
+- Tested in game on The Last Caretaker Update 8 (Steam BuildID 27464364); UE4SS revision 527a483b; 2026-12-23.
 
 ## 1.4.0
 

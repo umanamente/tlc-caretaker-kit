@@ -2,9 +2,10 @@
 
 GitHub Actions generates SDK entries from commits. Each released SDK archive contains the changelog for its version.
 
-## Unreleased
+## 1.2.0
 
 - explain host-managed shortcuts for existing clients
+- suggest a category for the mod list
 
 ## 1.1.0
 

@@ -1,2 +1,2 @@
-63ab3aaaf10edbde9103b7c8ed61735240d2badf139a21f61f079f0a589d5d82  CaretakerKit-1.4.0-player.zip
-5166af5513c0a6ac452b716ba3b194bb59f082ec4ec2b52f70234c0949f07aa6  CaretakerKit-SDK-1.1.0.zip
+237ab4a2d42ada6c775fe8ba50c5bbf520688c6d3a6ace098be4f474375701bc  CaretakerKit-1.5.0-player.zip
+a8ba390e2c9d82ae4ae8b6749ee32c63e08a7d4643b7a99962d2603f8713354e  CaretakerKit-SDK-1.2.0.zip
