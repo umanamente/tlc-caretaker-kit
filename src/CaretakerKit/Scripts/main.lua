@@ -21,16 +21,17 @@ local manifest = loadManifest and loadManifest() or {}
 local loadBindings, saveBindings = Store.new(Client._wire, root .. "/bindings.ck")
 local loadWheel, saveWheel = Store.wheel(Client._wire, root .. "/wheel.ck")
 local profile = Client._wire.localProfile()
-local function userSetting(name)
+local function userSetting(name, codec)
+    codec = codec or Client._wire
     local fallback = root .. "/" .. name .. ".ck"
-    if not profile or profile == "" then return Store.new(Client._wire, fallback) end
+    if not profile or profile == "" then return Store.new(codec, fallback) end
     local function valid(bytes)
-        local values = Client._wire.decode(bytes)
+        local values = codec.decode(bytes)
         return values and values.format == "1"
     end
     local path, prepare, write = Client._wire.localLocation(profile, "host", name .. ".ck",
         profile .. "/CaretakerKit-" .. name .. ".ck", valid, fallback)
-    local load, save = Store.new(Client._wire, path)
+    local load, save = Store.new(codec, path)
     local lastError
     local function read()
         local ok, reason = prepare()
@@ -43,12 +44,14 @@ local function userSetting(name)
 end
 local loadVisibility, saveVisibility = userSetting("visibility")
 local loadLanguage, saveLanguage = userSetting("language")
+local loadModList, saveModList = userSetting("modlist", Store.modListCodec(Client._wire))
 Locale.preference = loadLanguage().language or "auto"
 Locale.refresh(Client._menuEntry)
 local saves = Save.new(Client._wire, NativeSave.new(), log)
 local service = Service.new(Client._wire, { version = HOST_VERSION, recommendedClient = manifest.recommendedClient,
     sdkUrl = manifest.sdkUrl,
     loadVisibility = loadVisibility, saveVisibility = saveVisibility, saveLanguage = saveLanguage,
+    loadModList = loadModList, saveModList = saveModList,
     protocols = "1", features = Client._wire.features, log = log, saves = saves,
     loadBindings = loadBindings, saveBindings = saveBindings, wheelLayout = WheelLayout.new(loadWheel, saveWheel) })
 local menu = Menu.new(service, log)

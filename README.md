@@ -16,6 +16,8 @@ Open **Mod Settings** in the lower-right corner of the pause menu. The same butt
 
 To change a shortcut, open the mod's **Shortcuts** tab and click the binding. Press the keys directly or select **Choose from list** to set punctuation, keypad keys and modifiers with the mouse. [Shortcut controls and compatibility](docs/players/installation.md#shortcuts)
 
+Mods are grouped by category. Drag them to reorder, star your favorites and add categories of your own. [Organize the mod list](docs/players/installation.md#organize-the-mod-list)
+
 Enable **Debug** to see **Caretaker Kit → Compatibility**. This tab shows versions, negotiated features and the reason for any limitation for each detected mod. You can copy the report for its author. [Compatibility guide](docs/players/installation.md#mod-compatibility)
 
 ## Using an AI coding agent?

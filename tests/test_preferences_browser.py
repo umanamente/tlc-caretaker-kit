@@ -1,4 +1,5 @@
 """Browser form regression tests. Requires Chromium and Playwright."""
+import json
 import unittest
 from urllib.parse import unquote
 
@@ -31,7 +32,9 @@ class PreferencesBrowserTest(unittest.TestCase):
         locale = host.eval('require("caretakerkit.locale")')[0]
         locale.language = language
         page.add_script_tag(content=locale.browserScript() + self.package[prefix + "localization.js"].decode())
+        page.evaluate("categories => { window.ckModCategories = categories }", json.loads(self.package[prefix + "mod_categories.json"]))
         page.add_script_tag(content=self.package[prefix + "shortcut.js"].decode())
+        page.add_script_tag(content=self.package[prefix + "mod_list.js"].decode())
         page.add_script_tag(content=self.package[prefix + "mods.js"].decode())
         return page
 

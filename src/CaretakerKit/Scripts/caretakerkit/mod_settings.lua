@@ -6,6 +6,7 @@ local Hotkeys = require("caretakerkit.external_hotkeys")
 local Conflicts = require("caretakerkit.hotkey_conflicts")
 local HotkeyContext = require("caretakerkit.hotkey_context")
 local KeyInput = require("caretakerkit.key_input")
+local Store = require("caretakerkit.binding_store")
 
 local source = debug.getinfo(1, "S").source:gsub("\\", "/")
 local ui = source:match("^@(.*)/Scripts/caretakerkit/mod_settings%.lua$")
@@ -52,7 +53,7 @@ local function html()
                 -- show a Windows cursor, while "none" hides the game's cursor as well.
                 .. '\nhtml,html * { cursor:default !important }'
                 .. '\n.mod-icon { display:block; color:var(--aqua) }'
-                .. '\n.mod-icon-slot { --icon-size:26px; display:block; position:relative; width:var(--icon-size); height:var(--icon-size); flex:0 0 var(--icon-size); overflow:hidden }'
+                .. '\n.mod-icon-slot { --icon-size:22px; display:block; position:relative; width:var(--icon-size); height:var(--icon-size); flex:0 0 var(--icon-size); overflow:hidden }'
                 .. '\n.mod-icon-slot:empty::before { content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);'
                 .. ' width:8px; height:8px; border:1px solid currentColor; border-radius:50%; color:var(--muted); opacity:.74 }'
                 .. '\n.mod[aria-current="page"] .mod-icon-slot:empty::before { color:inherit }'
@@ -62,7 +63,8 @@ local function html()
                 .. '\n@media(max-width:760px){.mod-icon-slot{--icon-size:20px}}'
                 .. '\n@media(max-height:520px){.topbar{height:48px}.page-heading{padding-top:10px}h1{font-size:27px}.footer{padding-block:7px}}'
                 .. '\n.preference-heading { margin:16px 0 2px; font-size:15px }'
-                .. '\n.preference-row .text { width:100%; min-width:0 } .preference-row .button { white-space:nowrap }'
+                .. '\n.preference-row .text { width:100%; min-width:0 } .preference-row .button { white-space:nowrap }\n'
+                .. asset("mod_list.css")
                 .. '</style>'
         end)
         :gsub('<script defer src="[^"]*"></script>','')
@@ -71,7 +73,9 @@ local function html()
                 .. '<script>' .. Locale.browserScript() .. asset("localization.js") .. '</script>'
                 .. '<script>window.ckWheelPreview="data:image/' .. imageType .. ';base64,' .. asset(preview) .. '";</script>'
                 .. '<script>window.ckModIcons=' .. asset("mod_icons.json") .. ';</script>'
+                .. '<script>window.ckModCategories=' .. asset("mod_categories.json") .. ';</script>'
                 .. '<script>' .. asset("shortcut.js") .. '</script>'
+                .. '<script>' .. asset("mod_list.js") .. '</script>'
                 .. '<script>' .. asset("mods.js") .. '</script></body>'
         end)
     cachedLanguage, cachedDocument = language, document
@@ -158,16 +162,31 @@ local function compatibilityModel(service)
     return table.concat(rows, ",")
 end
 
-local function model(menu, state)
-    local rows, icons = {}, {}
+-- The page keeps the player's list layout after its first model.
+local function modListLayout(config)
+    if config.modList == nil then
+        config.modList = config.loadModList and config.loadModList().layout or ""
+    end
+    return config.modList
+end
+
+local function model(menu, state, first)
+    local rows, icons, categories = {}, {}, {}
     local preferences, replaced = settingsModel(menu.service)
     for id, client in pairs(menu.service.clients) do
         local icon = client.icon
         if icon then
             icons[#icons + 1] = str(id) .. ':{"preset":' .. str(icon.preset) .. ',"src":' .. str(icon.src) .. '}'
         end
+        local category = client.category
+        if category then
+            local nested = category.nested
+            categories[#categories + 1] = str(id) .. ':{"id":' .. str(category.id) .. ',"label":' .. str(category.label)
+                .. ',"nested":' .. (nested and '{"id":' .. str(nested.id) .. ',"label":' .. str(nested.label) .. '}' or "null") .. '}'
+        end
     end
     table.sort(icons)
+    table.sort(categories)
     for _, id in ipairs(menu.service.actionOrder) do
         local action = menu.service.actions[id]
         rows[#rows + 1] = table.concat({
@@ -196,7 +215,8 @@ local function model(menu, state)
         .. ',"showRestarts":' .. (state.showRestarts and "true" or "false")
         .. ',"opening":' .. str(menu.service.openingChord and menu.service:openingChord() or "F1")
         .. ',"actions":[' .. table.concat(rows, ",") .. '],"preferences":[' .. preferences
-        .. '],"icons":{' .. table.concat(icons, ",") .. '},"compatibility":['
+        .. '],"icons":{' .. table.concat(icons, ",") .. '},"categories":{' .. table.concat(categories, ",")
+        .. '},' .. (first and '"modList":' .. str(modListLayout(config)) .. ',' or "") .. '"compatibility":['
         .. compatibilityModel(menu.service) .. ']}'
 end
 
@@ -290,7 +310,7 @@ function Settings:waitForPage(menu, state)
     elseif title == "CKM:error" then
         error("Mod settings page failed during initialization")
     elseif self.submitted and title == "CKM|ready" then
-        self:update(menu, state)
+        self:update(menu, state, true)
         self:clearNotice(menu, state)
         self.browser:SetVisibility(0)
         self.browser:SetUserFocus(state.pc)
@@ -303,8 +323,8 @@ function Settings:waitForPage(menu, state)
     end
 end
 
-function Settings:update(menu, state)
-    self.browser:ExecuteJavascript("window.ckModsUpdate(" .. model(menu, state) .. ")")
+function Settings:update(menu, state, first)
+    self.browser:ExecuteJavascript("window.ckModsUpdate(" .. model(menu, state, first) .. ")")
     state.showRestarts = nil
     self.serviceRevision = menu.service.modelRevision
 end
@@ -312,6 +332,10 @@ end
 function Settings:complete(menu, state, seq, ok, message)
     if state.modsView ~= self or not self.browser:IsValid() then return end
     self:update(menu, state)
+    self:reply(seq, ok, message)
+end
+
+function Settings:reply(seq, ok, message)
     self.browser:ExecuteJavascript("window.ckModsResult(" .. seq .. "," .. (ok and "true" or "false")
         .. "," .. str(message) .. ")")
 end
@@ -554,6 +578,12 @@ function Settings:command(menu, state, seq, name, id, value)
         local saved = config.saveVisibility and config.saveVisibility(nextValues)
         if saved then config.visibility = nextValues; service.modelRevision = service.modelRevision + 1 end
         self:complete(menu,state,seq,saved,saved and "" or errorMessage("settings_write_failed"))
+    elseif name == "modlist" then
+        -- The page already shows this layout, so an acknowledgement is enough.
+        local config = service.config
+        local saved = #value <= Store.maxModList and config.saveModList and config.saveModList({layout=value})
+        if saved then config.modList = value end
+        self:reply(seq, saved, saved and "" or errorMessage("settings_write_failed"))
     elseif name == "wheel" then
         menu:_showWheel(state, value ~= "" and value or nil)
     elseif name == "applyAction" then
@@ -617,7 +647,8 @@ function Settings:receivePart(menu, state, title)
     seq, index, count = tonumber(seq), tonumber(index), tonumber(count)
     if not seq or seq <= self.lastCommand or not count or count < 2 or count > 71
         or index < 1 or index > count or #payload > 1400
-        or (name ~= "apply" and name ~= "applyKeep" and name ~= "applyAction" and name ~= "wheel" and name ~= "kitLanguage") then return end
+        or (name ~= "apply" and name ~= "applyKeep" and name ~= "applyAction" and name ~= "wheel" and name ~= "kitLanguage"
+            and name ~= "modlist") then return end
     local transfer = self.transfer
     if index == 1 and (not transfer or seq > transfer.seq) then
         transfer = { seq = seq, name = name, count = count, parts = {} }

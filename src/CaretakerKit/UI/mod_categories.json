@@ -1,0 +1,18 @@
+{
+  "interface": { "label": "Interface & HUD", "icon": "data" },
+  "character": { "label": "Character & skills", "icon": "crew" },
+  "inventory": { "label": "Inventory & storage", "icon": "inventory" },
+  "crafting": { "label": "Crafting & production", "icon": "fabrication" },
+  "building": { "label": "Building", "icon": "build" },
+  "power": { "label": "Generators & batteries", "icon": "power" },
+  "wiring": { "label": "Cables & sockets", "icon": "network" },
+  "fluids": { "label": "Fluids & heating", "icon": "fluid" },
+  "ship": { "label": "Ship", "icon": "ship" },
+  "transport": { "label": "Transport & portals", "icon": "waypoint" },
+  "salvage": { "label": "Salvage & fishing", "icon": "fishing" },
+  "creatures": { "label": "Creatures & companions", "icon": "creature" },
+  "weapons": { "label": "Weapons & defense", "icon": "alerts" },
+  "world": { "label": "World & weather", "icon": "weather" },
+  "visuals": { "label": "Graphics & sound", "icon": "paint" },
+  "tools": { "label": "Tools & cheats", "icon": "tools" }
+}

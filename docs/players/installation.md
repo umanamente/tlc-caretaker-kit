@@ -23,6 +23,19 @@ Enable **Debug** to see development tools or **Cheat** to see settings that gran
 
 Mods that supply translations can offer their own language picker. Choosing a language previews the translated form while preserving your other edits. From the pause menu, choosing a gameplay action resumes play and opens the mod’s window. When there are pending edits, choose whether to apply or discard them, or stay in settings.
 
+## Organize the mod list
+
+Mods appear in the categories their authors chose. **Uncategorized** holds the rest. Your changes are saved as you make them and take effect without **OK**.
+
+- Select a heading to collapse or expand it. The **⋯** button above the list collapses or expands all of them.
+- Hover over a mod and select its star to add it to **Favorites** at the top. Select the star again to return the mod to its category.
+- Drag a mod to another category or to a new position. Drag a heading to move the whole category. Hold a mod over a collapsed heading to open it. **Esc** cancels a drag.
+- Select **＋** to create a category. Right-click a heading, or use its **⋯** button, to rename it, sort it, add a nested category or delete one you created. Deleting a category keeps its mods in the list.
+- Right-click a mod to move it from a menu.
+- Type in **Search mods** to filter by mod or category name. **Esc** clears the search.
+
+To undo your categories, names and order, open **⋯** above the list and choose **Restore authors’ layout**. Favorites stay. Mods that you disable keep their place for when they return.
+
 ## Changes that need a restart
 
 Select **Game restart required** above **Mod Settings** in the title or pause menu, or select the amber strip inside the window. The number counts saved settings that differ from their values at launch and require a restart. The list groups these settings by mod. Select a row to go to its editor. A filtered row is revealed temporarily without changing the global filters.
@@ -75,7 +88,7 @@ For example, you can assign colors across eight pages of eight actions, choose *
 
 ## Local settings
 
-Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck and visibility.ck. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
+Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
 
 ## Profile and world settings
 

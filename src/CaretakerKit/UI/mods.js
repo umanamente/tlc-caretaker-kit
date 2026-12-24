@@ -19,14 +19,16 @@
   const readTimeout = 7000;
   const previews = new Map();
   const byId = id => document.getElementById(id);
-  let data, pending, sequence = 0;
+  const list = window.ckModList;
+  let data, pending, listTimer, sequence = 0;
+  const outbox = [], maxEncoded = 98304;
   let modId, page = "settings";
   let displayedMod, displayedPage;
   let beforeRestartPage = "settings", revealedField;
   const modList = () => [kit, ...Array.from(new Set([...data.actions, ...data.preferences].map(row => row.mod)), id => ({
     id, label: known[id]?.label ?? data.actions.find(action => action.mod === id)?.page
-      ?? data.preferences.find(group => group.mod === id)?.label ?? id,
-    icon: data.icons?.[id], settings: known[id]?.settings ?? ckText("Actions")
+      ?? data.preferences.find(group => group.mod === id)?.modName ?? data.preferences.find(group => group.mod === id)?.label ?? id,
+    icon: data.icons?.[id], category: data.categories?.[id], settings: known[id]?.settings ?? ckText("Actions")
   }))];
 
   function element(tag, cls, content) {
@@ -46,29 +48,54 @@
     byId("state").textContent = message;
     byId("state").dataset.kind = error ? "error" : "";
   }
-  function send(name, id = "", value = "", done) {
-    if (pending) return;
-    const seq = ++sequence;
-    const encoded = encodeURIComponent(value);
-    if (encoded.length > 98304) {
-      status(ckText("Too many changes. Apply them in smaller groups."), true);
-      return;
-    }
-    pending = {seq, done};
+  // The document title carries one command at a time. Layout saves run in the background:
+  // they leave the controls enabled, and a player's command waits for one in progress.
+  const busy = () => Boolean(pending && !pending.quiet) || outbox.some(command => !command.quiet);
+  function post(command) {
+    command.seq = ++sequence;
+    outbox.push(command);
+    if (!pending) next();
+    return command.seq;
+  }
+  function next() {
+    pending = outbox.shift();
+    if (!pending) return;
+    const {seq, name, id, encoded} = pending;
     if (encoded.length > 1400) {
       pending.parts = encoded.match(/.{1,1400}/g);
-      pending.command = name;
       sendPart(1);
     } else {
       document.title = ["CKM", seq, name, encodeURIComponent(id), encoded].join("|");
     }
+  }
+  function saveList() {
+    clearTimeout(listTimer);
+    const text = list.take();
+    if (text === null) return;
+    const encoded = encodeURIComponent(text);
+    if (encoded.length > maxEncoded) return status(ckText("Could not save settings."), true);
+    post({name:"modlist", id:"", encoded, quiet:true, done:ok => { if (!ok) list.keep(); }});
+  }
+  list.onChange(() => {
+    clearTimeout(listTimer);
+    listTimer = setTimeout(saveList, 400);
+  });
+  function send(name, id = "", value = "", done) {
+    if (busy()) return;
+    const encoded = encodeURIComponent(value);
+    if (encoded.length > maxEncoded) {
+      status(ckText("Too many changes. Apply them in smaller groups."), true);
+      return;
+    }
+    saveList(); // This command may close or reload the page.
+    const seq = post({name, id, encoded, done});
     status(ckText("Working…"));
     updateFooter();
     return seq;
   }
   function sendPart(index) {
     pending.index = index;
-    document.title = ["CKM", pending.seq, "part", pending.command, index, pending.parts.length,
+    document.title = ["CKM", pending.seq, "part", pending.name, index, pending.parts.length,
       pending.parts[index - 1], ""].join("|");
   }
   window.ckModsPart = (seq, index) => {
@@ -83,17 +110,15 @@
   function updateFooter() {
     const available = drafts.size ? availableDrafts().length : 0;
     const held = drafts.size - available;
-    byId("close").disabled = byId("cancel").disabled = Boolean(pending);
-    byId("apply").disabled = Boolean(pending) || hasInvalidDraft() || (drafts.size > 0 && !available);
-    byId("defaults").disabled = Boolean(pending) || drafts.size === 0;
-    restartNotice.disabled = Boolean(pending);
-    if (pending) restoreAll.disabled = true;
+    byId("close").disabled = byId("cancel").disabled = busy();
+    byId("apply").disabled = busy() || hasInvalidDraft() || (drafts.size > 0 && !available);
+    byId("defaults").disabled = busy() || drafts.size === 0;
+    restartNotice.disabled = busy();
+    if (busy()) restoreAll.disabled = true;
     byId("defaults").title = ckText("Discard changes in all sections");
     byId("dirty-count").textContent = drafts.size ? ckText("Changed settings: ") + drafts.size
       + (held ? " · " + ckText("Edits on hold: {0}",held) : "") : "";
-    for (const node of byId("mods").children) {
-      node.classList.toggle("mod-dirty", [...drafts.keys()].some(id => id.startsWith(node.id.slice(4) + "/")));
-    }
+    list.marks();
   }
   function availableDrafts() {
     const ids = new Set(data.actions.filter(a => a.setting != null && a.available !== false).map(a => a.id));
@@ -134,7 +159,7 @@
   };
   function externalHotkeys(host, expanded) {
     const refresh = button(ckText("Refresh"),"button","refresh-hotkeys",() => send("hotkeys","refresh"));
-    refresh.disabled = Boolean(pending) || scanningHotkeys;
+    refresh.disabled = busy() || scanningHotkeys;
     const toolbar = element("div","hotkey-toolbar");
     toolbar.append(refresh);
     const filter = element("label","hotkey-filter");
@@ -304,7 +329,7 @@
       } else {
         control.type = "checkbox"; control.setAttribute("role","switch"); control.checked = selected === 2;
       }
-      control.disabled = Boolean(pending);
+      control.disabled = busy();
       const box = row(host,names[action.id],control,action.label.includes("(session)") ? ckText("Applies until you exit the game.") : "",action.image);
       const mark = () => {
         const edited = drafts.has(action.id);
@@ -428,8 +453,8 @@
       hint = ckText("Retry. If the problem persists, send the report to the mod author.");
     }
     const failed = state.phase === "error" || state.phase === "timeout";
-    const busy = state.phase === "waiting" || state.phase === "pausing";
-    const body = noticeRow(host,title,hint,failed ? "error" : busy ? "waiting" : "info");
+    const waiting = state.phase === "waiting" || state.phase === "pausing";
+    const body = noticeRow(host,title,hint,failed ? "error" : waiting ? "waiting" : "info");
     const actions = element("div","availability-actions");
     body.append(actions);
     if (group.canPause && (state.phase === "waiting" || state.phase === "timeout") && group.status !== "settings_polling_paused") {
@@ -440,10 +465,10 @@
         startWait(group,state,"pausing");
         render();
       });
-      stop.disabled = Boolean(pending);
+      stop.disabled = busy();
       actions.append(stop);
     }
-    if (busy) return;
+    if (waiting) return;
     const retry = button(ckText("Retry"),"button",group.id+"-retry",() => {
       const seq = send("refreshSettings",group.id,group.version);
       if (!seq) return;
@@ -451,7 +476,7 @@
       startWait(group,state);
       render();
     });
-    retry.disabled = Boolean(pending);
+    retry.disabled = busy();
     actions.append(retry);
     if (!failed) return;
     const details = element("details", "availability-details");
@@ -686,7 +711,7 @@
     return changes;
   }
   function toggleRestarts() {
-    if (pending) return;
+    if (busy()) return;
     if (page === "restart") select(modId,beforeRestartPage);
     else {
       beforeRestartPage = page;
@@ -708,7 +733,7 @@
   byId("mod-title").after(restoreAll);
 
   function jumpToSetting({group,field}) {
-    if (pending) return;
+    if (busy()) return;
     // Reveal just this row until the player navigates away. Keep global filters intact.
     modId = group.mod;
     page = "settings";
@@ -724,7 +749,7 @@
       !issue(field,String(field.restartFrom));
   }
   function restoreStartup(changes) {
-    if (pending) return;
+    if (busy()) return;
     for (const {group,field} of changes.filter(canRestore)) {
       drafts.set(field.id,{before:group.version,saved:field.value,target:String(field.restartFrom)});
     }
@@ -754,7 +779,7 @@
       }
       const row = element("div","restart-item");
       const jump = button("","restart-grid restart-jump","jump-"+field.id,() => jumpToSetting(item));
-      jump.disabled = Boolean(pending);
+      jump.disabled = busy();
       const label = element("span","restart-name",field.label);
       const edit = drafts.get(field.id);
       if (edit) {
@@ -767,11 +792,11 @@
       const restore = button("↶","button restart-one","restore-"+field.id,() => restoreStartup([item]));
       restore.title = ckText("Restore startup value") + " · " + field.label;
       restore.setAttribute("aria-label",restore.title);
-      restore.disabled = Boolean(pending) || !canRestore(item);
+      restore.disabled = busy() || !canRestore(item);
       row.append(jump,restore);
       host.append(row);
     }
-    restoreAll.disabled = Boolean(pending) || !changes.some(canRestore);
+    restoreAll.disabled = busy() || !changes.some(canRestore);
   }
   function showPreferences(host, group, hidden) {
     const fields = group.fields.filter(field => visibleSetting(field, hidden));
@@ -786,7 +811,7 @@
       for (const [choice, label] of [["save", ckText("Use game data")], ["local", ckText("Use local copy")]]) {
         const control = button(label, "button", group.id + "-" + choice,
           () => send("resolvePreference", group.id, group.version + "/" + choice));
-        control.disabled = Boolean(pending);
+        control.disabled = busy();
         body.append(control);
       }
       return;
@@ -796,7 +821,7 @@
       const tags = fieldTags(field);
       const edit = drafts.get(field.id);
       let current = edit?.target ?? (field.value == null ? "" : String(field.value));
-      const disabled = Boolean(pending);
+      const disabled = busy();
       const editor = preferenceEditor(field,disabled,value => update(value));
       const hint = [field.hint,field.restart && field.restartFrom == null && ckText("Takes effect after restart.")].filter(Boolean).join(" · ");
       const box = row(host,field.label,editor.root,hint);
@@ -919,16 +944,10 @@
     const scrollTop = displayedMod === modId && displayedPage === page ? host.scrollTop : 0;
     displayedMod = modId; displayedPage = page;
     byId("mod-title").textContent = reviewing ? ckText("After restart") : mod.label;
-    menu.replaceChildren(...tabs.map(item => {
-      const node = button("", "mod", "mod-"+item.id, () => select(item.id,"settings"));
-      const slot = element("span","mod-icon-slot");
-      slot.setAttribute("aria-hidden","true");
-      const mark = icon(item.icon);
-      if (mark) slot.append(mark);
-      node.append(slot,element("span","mod-label",item.label));
-      if (!reviewing && mod.id === item.id) node.setAttribute("aria-current","page");
-      return node;
-    }));
+    list.render(menu, {
+      mods: tabs.map(item => ({...item, own:item === tabs[0]})), current: reviewing ? null : mod.id,
+      icon, select: id => select(id,"settings"), dirty: () => [...drafts.keys()]
+    });
     sections.hidden = reviewing;
     sections.replaceChildren(section("settings",mod.settings));
     if (mod.id === kit.id) {
@@ -953,7 +972,7 @@
     filters.replaceChildren(element("span","hint",ckText("Show in all mods")));
     for(const tag of tags){
       const caption=element("label"); const check=element("input");check.type="checkbox";
-      check.checked=Boolean(data.visibility?.[tag]);check.disabled=Boolean(pending);
+      check.checked=Boolean(data.visibility?.[tag]);check.disabled=busy();
       check.onchange=()=>send("visibility",tag,check.checked?"1":"0");
       const icon = fieldTag(tag);
       icon.setAttribute("aria-hidden","true");
@@ -1000,7 +1019,7 @@
     updateFooter();
   }
   function select(id, nextPage) {
-    if (pending || id === modId && nextPage === page && !revealedField) return;
+    if (busy() || id === modId && nextPage === page && !revealedField) return;
     revealedField = null;
     modId = id; page = nextPage;
     if (nextPage === "external") send("hotkeys");
@@ -1020,7 +1039,7 @@
     send(edits.length < drafts.size ? "applyKeep" : "apply","",serialize(edits)); render();
   };
   byId("defaults").onclick = () => {
-    if (pending || drafts.size === 0) return;
+    if (busy() || drafts.size === 0) return;
     drafts.clear(); status(ckText("Unsaved changes discarded.")); render();
   };
   status();
@@ -1043,6 +1062,10 @@
     }
   });
   window.ckModsUpdate = model => {
+    if (model.modList !== undefined) {
+      list.load(model.modList);
+      delete model.modList;
+    }
     const changed = JSON.stringify(model) !== JSON.stringify(data);
     data = model;
     for (const [id,state] of availability) {
@@ -1080,8 +1103,14 @@
   };
   window.ckModsResult = (seq, ok, message) => {
     if (!pending || pending.seq !== seq) return;
-    const {done} = pending;
+    const {done, quiet} = pending;
     pending = null;
+    next();
+    if (quiet) {
+      if (!ok) status(message,true);
+      done?.(ok);
+      return;
+    }
     status(message,!ok);
     render();
     done?.(ok);

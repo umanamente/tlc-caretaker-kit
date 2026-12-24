@@ -48,4 +48,10 @@ function Store.wheel(wire, path)
     return Store.new(wire.recordCodec(2 * 1024 * 1024, 10000), path)
 end
 
+-- The settings page owns the format of the mod-list layout. Kit stores its text as one field.
+Store.maxModList = 64 * 1024
+function Store.modListCodec(wire)
+    return wire.recordCodec(Store.maxModList + 1024, 4)
+end
+
 return Store

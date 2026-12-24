@@ -193,7 +193,7 @@ class ModIconBrowserTest(ModIconFixture, unittest.TestCase):
         self.assertFalse(any("example.invalid" in url for url in requests))
         self.assertFalse(dialogs)
         self.assertIsNone(page.evaluate("window.ckSvgExecuted"))
-        for width, icon_size in ((1180, 26), (700, 20)):
+        for width, icon_size in ((1180, 22), (700, 20)):
             page.set_viewport_size({"width": width, "height": 740})
             label_insets, label_positions = [], []
             for name in ("plain", "unknown", "broken", "custom", "catalogue", "raster", "Caretaker Kit"):

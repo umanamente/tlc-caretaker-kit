@@ -451,7 +451,7 @@ class WheelInputTest(unittest.TestCase):
             service.pump, service.cancel, service.stop = ignore, ignore, ignore
             package.loaded["caretakerkit.CaretakerKitClient"] = {_wire={read=ignore, localProfile=ignore}, _menuEntry={locales={{"en","English"}}, gameLanguage=ignore, resolveLanguage=function() return "en" end}}
             local function mockStore() return function() return {} end, ignore end
-            package.loaded["caretakerkit.binding_store"] = {new=mockStore, wheel=mockStore}
+            package.loaded["caretakerkit.binding_store"] = {new=mockStore, wheel=mockStore, modListCodec=ignore}
             package.loaded["caretakerkit.wheel_layout"] = {new=function() return service.wheelLayout end}
             package.loaded["caretakerkit.menu"] = {new=function() return menu end}
             package.loaded["caretakerkit.service"] = {new=function() return service end}

@@ -1,0 +1,97 @@
+/* The mod list in Mod Settings. Title, tools and filters stay put while the list scrolls. */
+.sidebar { display:flex; flex-direction:column; overflow:hidden; padding:clamp(14px,1.5vw,24px) 0 clamp(10px,1vw,16px) }
+.list-head { display:flex; align-items:center; gap:4px; margin:0 clamp(13px,1.2vw,20px) 10px }
+.list-head h2 { margin:0 auto 0 0; padding:0; border:0 }
+.list-tool { width:34px; height:34px; padding:0; border:1px solid transparent; border-radius:5px; background:none; color:var(--muted); font-size:20px; line-height:1 }
+.list-tool:hover,.list-tool.menu-open { color:var(--ink); background:#204044; border-color:#426268 }
+.list-search { position:relative; margin:0 clamp(13px,1.2vw,20px) 10px }
+.list-search input { width:100%; height:36px; padding:0 32px 0 12px; border:1px solid #426268; border-radius:5px; background:#0a1e23; font-size:15px }
+.list-search input::placeholder { color:#7f9893 }
+.list-search button { position:absolute; right:2px; top:2px; width:32px; height:32px; border:0; background:none; color:var(--muted); font-size:18px }
+
+#mods { position:relative; display:block; flex:1; min-height:0; overflow:auto; padding:0 clamp(9px,.9vw,14px) 10px clamp(13px,1.2vw,20px);
+  scrollbar-width:thin; scrollbar-color:#4c7271 transparent; scrollbar-gutter:stable; overscroll-behavior:contain }
+.sidebar .field-filters { flex:none; margin:0 clamp(13px,1.2vw,20px); padding-top:9px }
+
+/* Compact rows */
+.mod-row { position:relative; margin-bottom:4px; scroll-margin:64px 0 12px }
+.mod { width:100%; min-height:38px; gap:10px; padding:4px 40px 4px 9px; font-size:16px; border-radius:4px }
+.mod-label { min-width:0; overflow:hidden; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal }
+.mod-label mark,.cat-name mark { background:#f1bb6455; color:inherit; border-radius:2px }
+.mod[aria-current=page] { box-shadow:inset 3px 0 #a6fff2 }
+.mod-dirty { padding-right:54px }
+.mod-dirty::after { position:absolute; right:40px; top:50%; margin:-3.5px 0 0 }
+.star { position:absolute; right:3px; top:50%; width:32px; height:32px; margin-top:-16px; padding:0; border:0; background:none; color:#7f9893; font-size:18px; line-height:1; opacity:0 }
+.mod-row:hover .star,.star:focus-visible,.star.on { opacity:1 }
+.star:hover { color:var(--gold) }
+.star.on { color:var(--gold) }
+.mod[aria-current=page] + .star { color:#0d3b3b }
+.mod[aria-current=page] + .star.on { color:#5f4317 }
+
+/* Category headings. The nested one sticks below its parent. */
+.cat { margin-top:7px }
+.cat-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; height:30px; margin-bottom:4px; background:#0b2227; border-bottom:1px solid #2d4b50 }
+.cat-toggle { flex:1; min-width:0; height:100%; display:flex; align-items:center; gap:8px; padding:0 4px 0 2px; border:0; background:none; color:#a9d8cf; text-align:left; font-size:14px; font-weight:650 }
+.cat-toggle:hover { color:var(--ink) }
+.cat-toggle .chevron { flex:none; width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.8; transform:rotate(90deg); transition:transform .12s }
+.collapsed > .cat-head .chevron { transform:none }
+.cat-toggle .mod-icon { flex:none; width:18px; height:18px }
+.cat-name { min-width:0; overflow:hidden; line-height:1.4; text-overflow:ellipsis; white-space:nowrap }
+.cat-count { margin-left:auto; padding-right:36px; color:#8ba39e; font-size:13px; font-weight:400; font-variant-numeric:tabular-nums }
+.cat-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--gold) }
+.cat-menu { position:absolute; right:3px; width:28px; height:26px; padding:0; border:0; border-radius:4px; background:none; color:var(--muted); font-size:17px; line-height:1; opacity:0 }
+.cat-head:hover .cat-menu,.cat-menu:focus-visible,.cat-menu.menu-open { opacity:1 }
+.cat-menu:hover { color:var(--ink); background:#204044 }
+.collapsed > .cat-body { display:none }
+.has-current > .cat-head { box-shadow:inset 3px 0 var(--aqua) }
+.has-current > .cat-head .cat-toggle { padding-left:8px; color:var(--ink) }
+.cat-fav > .cat-head .cat-toggle { color:var(--gold) }
+.cat-fav > .cat-head .fav-mark { width:18px; text-align:center; font-size:15px; line-height:1 }
+.cat-empty { margin:0 0 4px; padding:9px 10px; border:1px dashed #426268; border-radius:4px; color:var(--muted); font-size:13px }
+.cat-head input { flex:1; min-width:0; height:26px; margin:0 4px; padding:0 8px; border:1px solid var(--aqua); border-radius:4px; background:#0a1e23; font-size:14px }
+
+/* A guide line marks the second level without a wide indent. */
+.sub { margin:0 0 6px 8px; padding-left:9px; border-left:1px solid #38575a }
+.sub > .cat-head { top:30px; z-index:1; height:28px; border-bottom:0 }
+.sub > .cat-head .cat-toggle { color:#c3d3ce; font-size:14px; font-weight:550 }
+
+/* Drag */
+.drag-source { opacity:.35 }
+.drop-into > .cat-head { background:#1d4a4c; outline:1px solid var(--aqua) }
+.drop-line { position:absolute; z-index:4; height:3px; border-radius:2px; background:var(--aqua); pointer-events:none }
+.drag-cats .cat-body { display:none }
+.drag-cats .cat-toggle .chevron { transform:none }
+.drag-ghost { position:fixed; z-index:20; display:flex; align-items:center; gap:8px; max-width:300px; padding:7px 12px; border:1px solid var(--aqua); border-radius:5px; background:#17383d; box-shadow:0 8px 24px #0009; font-size:15px; font-weight:600; pointer-events:none }
+.drag-ghost span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.drag-ghost .mod-icon { width:20px; height:20px }
+
+/* Menus */
+.list-popup { position:fixed; z-index:15; min-width:220px; max-width:320px; max-height:70vh; overflow:auto; padding:5px; border:1px solid #5b8080; border-radius:6px; background:#12292e; box-shadow:0 10px 30px #000a; scrollbar-width:thin }
+.list-popup button { display:block; width:100%; padding:7px 11px; border:0; border-radius:4px; background:none; text-align:left; font-size:15px }
+.list-popup button:hover,.list-popup button:focus-visible { background:#24494d; outline:0 }
+.list-popup button.inner { padding-left:28px }
+.list-popup .title { padding:8px 11px 3px; border-top:1px solid var(--line); margin-top:5px; color:var(--muted); font-size:12px }
+.list-popup .title:first-child { border:0; margin:0 }
+
+@media (max-width:1050px) {
+  .list-head,.list-search,.sidebar .field-filters { margin-inline:12px }
+  #mods { padding-inline:12px 8px }
+  /* Give the names the room of the star and the menu until the pointer needs them. */
+  .mod { padding-right:9px; font-size:15px }
+  .mod-dirty { padding-right:22px }
+  .mod-dirty::after { right:9px }
+  .mod-row:hover .mod,.mod-row:focus-within .mod,.mod:has(+ .on) { padding-right:38px }
+  .mod-row:hover .mod-dirty::after,.mod-row:focus-within .mod-dirty::after,.mod-dirty:has(+ .on)::after { right:34px }
+  .cat-count { padding-right:8px }
+  .cat-head:hover .cat-count,.cat-head:focus-within .cat-count { padding-right:34px }
+}
+/* The sidebar sits above the page here, so the list keeps to a share of the height. */
+@media (max-width:760px) {
+  .sidebar { padding:8px 0; overflow:visible }
+  .list-head { position:absolute; right:8px; z-index:3; margin:0 }
+  .list-search { margin-right:84px }
+  .list-search input { height:32px }
+  #mods { flex:none; max-height:26vh }
+  .mod { min-height:34px; font-size:14px }
+  .sidebar .field-filters { padding-top:6px }
+}
