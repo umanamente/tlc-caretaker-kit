@@ -2,7 +2,7 @@
 
 Use this SDK to expose a UE4SS mod's actions, shortcuts and settings to Caretaker Kit in *The Last Caretaker*. Players can use your mod with just UE4SS. When Kit is installed, the same declarations can appear in Mod Settings, the shortcut editor and the quick wheel.
 
-For an installable sample, start with the quick start. The snippets below build a smaller standalone Beacon Log variant. Use one variant at a time because they share a mod ID and chord. The packaged Beacon Log also includes a localized range slider and an INI fixture. [Run Demo Beta](../docs/developers/quick-start.md) · [Beacon Log files](../docs/developers/examples.md) · [Public API](../docs/developers/api.md) · [Settings API](../docs/developers/settings-api.md) · [AI workflow](../docs/developers/ai-integration.md)
+For an installable sample, start with the quick start. The snippets below build a smaller standalone Beacon Log variant. Use one variant at a time because they share a mod ID and chord. The packaged Beacon Log also includes a localized range slider and an INI fixture. [Run Demo Beta](../docs/developers/quick-start.md) · [Beacon Log files](../docs/developers/examples.md) · [API index, one article per call](../docs/developers/api.md) · [AI workflow](../docs/developers/ai-integration.md)
 
 ## What to ship
 
@@ -57,7 +57,7 @@ end
 
 The default shortcut works during gameplay with or without Kit. Register it once through the SDK so each press reaches the handler once. Kit calls the page callback once per compatible host session. For an existing mod, add `mod:disconnect()` to its current unload handler alongside its other cleanup.
 
-Suggest a category for the mod list in Mod Settings. Kit translates its built-in categories, and players can move the mod. [Built-in categories](../docs/developers/README.md#mod-categories-in-the-settings-list)
+Suggest a category for the mod list in Mod Settings. Kit translates its built-in categories, and players can move the mod. [Built-in categories](../docs/developers/api/ui-setCategory.md)
 
 ```lua
 assert(mod.ui.setCategory("tools"))
@@ -116,6 +116,6 @@ The mapping key `showRange` matches the schema field ID. It reads and writes `Sh
 2. With Kit installed as well, open **Mod Settings → Beacon Log** and run **Report beacon status**. The log should show source `menu`. Change **Show range** and confirm that the mod receives the new value. With INI storage, inspect the mapped entry after applying the change.
 3. For connection diagnostics, inspect `mod:status()` or open **Mod Settings → Caretaker Kit → Compatibility**. Use `client.CLIENT_VERSION` to identify the embedded SDK. Use `mod:supports(namespace, major, feature)` or `mod:whenAvailable(...)` to check whether the running host offers a feature.
 
-The full guide covers action contexts, icon and image formats, custom storage, asynchronous writes, and profile or world settings. [Developer API guide](../docs/developers/README.md)
+The full guide covers action contexts, icon and image formats, custom storage, asynchronous writes, and profile or world settings. [API index](../docs/developers/api.md) · [Developer guides](../docs/developers/README.md)
 
 A field can set `alwaysVisible = true` alongside `tags`. Its icons remain visible when the player turns off those filters.

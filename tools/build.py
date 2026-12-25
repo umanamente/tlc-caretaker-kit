@@ -120,7 +120,10 @@ def host_payload(manifest=None):
 
 
 def packaged_guide(path):
-    return path.read_bytes().replace(b"](../../demos/", b"](../../Mods/").replace(b"](../../sdk/", b"](../../SDK/")
+    data = path.read_bytes()
+    for up in (b"](../../", b"](../../../"):  # guides in docs/developers and in its api/ folder
+        data = data.replace(up + b"demos/", up + b"Mods/").replace(up + b"sdk/", up + b"SDK/")
+    return data
 
 
 def sdk_payload(manifest):

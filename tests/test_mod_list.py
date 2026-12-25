@@ -99,7 +99,7 @@ class ModCategoryTest(ModIconFixture, unittest.TestCase):
             translated = [catalog[label] for label in labels]
             self.assertTrue(all(translated), path.name)
             self.assertEqual(len(translated), len(set(translated)), path.name)
-        guide = (ROOT / "docs/developers/README.md").read_text(encoding="utf-8")
+        guide = (ROOT / "docs/developers/api/ui-setCategory.md").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"^\| `([a-z]+)` \| ([^|]+) \|", guide, re.M), list(zip(CATALOG, labels)))
 
 

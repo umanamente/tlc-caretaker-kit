@@ -278,9 +278,8 @@ class DeveloperExamplesTest(unittest.TestCase):
                 lua.execute("ModRef.OnUnload()")
 
     def test_restart_field_example_keeps_running_snapshot(self):
-        doc = (self.root / "docs/developers/settings-api.md").read_text(encoding="utf-8")
-        section = doc.split("### Settings that need a game restart")[1].split("## Settings registration")[0]
-        snippet, = re.findall(r"```lua\n(.+?)\n```", section, re.DOTALL)
+        doc = (self.root / "docs/developers/api/settings-restart.md").read_text(encoding="utf-8")
+        snippet, = re.findall(r"```lua\n(.+?)\n```", doc, re.DOTALL)
         lua = self.sandbox("BeaconLog")
         lua.execute('''
             local sdk = require("beacon_log.vendor.CaretakerKitClient")
