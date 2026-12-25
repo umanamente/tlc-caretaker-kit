@@ -1,21 +1,44 @@
 # Diagnose an integration
 
-Start with the exact installed mod, embedded SDK version and host version. In an English UI, enable **Debug** under **Mod Settings**, open **Caretaker Kit → Compatibility** and choose **Copy for author**. In the consumer log, print `client.CLIENT_VERSION` and `mod:status().status`. Where the problem involves a setting, read both results from `group:get(fieldId)`. [Capability matrix](api.md#capability-matrix)
+## Collect the facts first
 
-| Symptom or result | Check and recovery |
+1. Note the exact installed mod, its embedded SDK version and the Kit version.
+2. In an English UI, enable **Debug** under **Mod Settings**, open **Caretaker Kit → Compatibility** and choose **Copy for author**.
+3. In the mod's log, print `client.CLIENT_VERSION` and `mod:status().status`.
+4. For a settings problem, read both results of `group:get(fieldId)`. The second one is the status.
+
+Then find your symptom below. [Capability matrix](api/capabilities.md)
+
+## The mod does not connect
+
+| Symptom or status | What to check |
 |---|---|
-| Lua reports “module not found” | Check the installed ZIP, not just the source tree. For `require("my_mod.vendor.CaretakerKitClient")`, verify `Scripts/my_mod/vendor/CaretakerKitClient.lua` under the running mod. Check `enabled.txt`, the path casing and the INI helper if required. |
-| `host_unavailable`, `negotiating`, `handshake_timeout` | Expected standalone status is `host_unavailable`. If you intend to run Kit, check the enabled host directory and UE4SS log. Wait for the game-thread polling loop. A persistent timeout warrants inspecting both versions and the compatibility report. |
-| `no_common_protocol`, `invalid_welcome`, `client_unsupported`, `host_unsupported` | Record both versions. For an unknown client capability, ship a supported SDK with the consumer. For a missing host feature, keep the local path usable and explain which host feature is required. Evaluate a capability after negotiation. |
-| `duplicate_mod_id`, `invalid_consumer`, `roster_full` | Check for duplicate directories/active consumers and for a stable valid ID and version. `roster_full` means the host roster cannot accept another entry. Duplicating a demo under a different folder still needs a new mod ID and private module prefix. |
-| A key does nothing, or fires twice | Check the Kit editor and `mod.bindings.get(action)`. For host-managed punctuation and keypad overrides an older client reports an unassigned local chord. Allow the `quickMenu` source in the action. Return to gameplay and test one press. Remove duplicate private registrations. `key_unavailable` can mean UE4SS lacks the named key or modifier. [Input example](api.md#actions-and-input) |
-| Page absent or action refused | Check the result of `registerPage` and whether the host offers `ui.1.registerPage`. Inspect `canRun` and `run` in the consumer log. Handle `stale_action` or `stale_registration` by using the current registration. Replacing a registration invalidates its old handle. |
-| Missing icon or illustration | Use a path relative to the installed mod folder. Check `invalid_image_path`, `image_file_unavailable`, `invalid_image_format`, `invalid_image_size` or the page image budget. Use a cooked object path for a wheel texture. |
-| Default-looking value or “waiting” indicator | Inspect the second return of `get`. Load the intended world, wait for the account or expose the provider's cause. With `settings_polling_paused`, choose **Retry**. `settings_world_anchor` needs a native save for that world. |
-| `settings_invalid_file`, `settings_schema_version`, `settings_invalid_value` | Inspect a copy of the original and its backup. Check BOM/format, duplicate INI keys, schema version, value types and the declared domain. Use `acceptStored` only for historical values your mod can actually use. |
-| `settings_conflict`, `settings_busy`, `result_unknown` | Re-read the authoritative values before retrying. A conflict means the source or expected revision changed. A busy group has an outstanding write. For unknown outcome verify whether the requested value already took effect. |
-| `settings_replica_conflict` | Ask which copy should win. Submit `group:resolve("save", callback)` or `group:resolve("local", callback)` on a mirrored group, then inspect readiness and persistence. |
-| `settings_path_unavailable` | The Windows CRT could not represent the profile path and Windows supplied no usable ASCII short name. Existing files are preserved. A Windows profile with a path supported by the current system code page can use local storage. |
-| `settings_storage_unavailable`, `settings_read_failed`, `settings_write_failed` | Check the group policy, negotiated scope capability, existing parent directory and file accessibility. A custom provider must return the committed values on its next read. [Storage contracts](settings-api.md) |
+| Lua reports “module not found” | Check the installed ZIP, not just the source tree. For `require("my_mod.vendor.CaretakerKitClient")`, the file must be at `Scripts/my_mod/vendor/CaretakerKitClient.lua` under the running mod. Check `enabled.txt`, the letter case of the path and the INI helper if you use it. |
+| `host_unavailable`, `negotiating`, `handshake_timeout` | `host_unavailable` is the normal status without Kit. If Kit should be running, check that its folder is enabled and read the UE4SS log. Wait for the game-thread polling loop. If the timeout stays, compare both versions and the compatibility report. |
+| `no_common_protocol`, `invalid_welcome`, `client_unsupported`, `host_unsupported` | Record both versions. If the client does not know a capability, ship a newer SDK with the mod. If the host lacks a feature, keep the local path working and tell the player which host feature is required. Check a capability only after negotiation. |
+| `duplicate_mod_id`, `invalid_consumer`, `roster_full` | Look for duplicate folders or two active copies of the mod. Check that the ID and version are valid and stable. `roster_full` means the host cannot accept another mod. A copy of a demo under a different folder still needs a new mod ID and a new private module prefix. |
 
-A small reproduction should name the triggering input, current menu/world context, action or group ID, both versions, first failing status and expected value. The numbered log example lets you distinguish a missing input from two dispatches. [Run Demo Beta](quick-start.md)
+## Actions, shortcuts and pages
+
+| Symptom or status | What to check |
+|---|---|
+| A key does nothing, or fires twice | Check the Kit editor and `mod.bindings.get(action)`. For host-managed punctuation and keypad overrides, an older client reports an unassigned local chord. Allow the `quickMenu` source in the action. Return to gameplay and test one press. Remove duplicate private registrations. `key_unavailable` can mean that UE4SS lacks the named key or modifier. [Shortcuts and host-managed keys](api/bindings-register.md) |
+| The page is missing or the action is refused | Check the result of `registerPage` and whether the host offers `ui.1.registerPage`. Look at `canRun` and `run` in the mod's log. On `stale_action` or `stale_registration`, use the current registration. Registering again makes the old handle invalid. |
+| An icon or illustration is missing | Use a path relative to the installed mod folder. Check for `invalid_image_path`, `image_file_unavailable`, `invalid_image_format`, `invalid_image_size` or the page image budget. A wheel texture needs a cooked object path. [`mod.ui.image`](api/ui-image.md) |
+
+## Settings
+
+| Symptom or status | What to check |
+|---|---|
+| The value looks like the default, or the menu shows “waiting” | Read the second result of `get`. Load the intended world, wait for the account, or show the provider's reason. On `settings_polling_paused`, choose **Retry**. `settings_world_anchor` means the world needs one native save first. [Unavailable groups](api/settings-unavailable.md) |
+| `settings_invalid_file`, `settings_schema_version`, `settings_invalid_value` | Look at a copy of the file and its backup. Check the BOM and format, duplicate INI keys, the schema version, value types and the declared domain. Use `acceptStored` only for old values that your mod can really use. |
+| `settings_conflict`, `settings_busy`, `result_unknown` | Read the current values again before retrying. A conflict means the source or the expected revision changed. Busy means a write is still running. On an unknown outcome, check whether the requested value already took effect. |
+| `settings_replica_conflict` | Ask which copy should win. Call `group:resolve("save", callback)` or `group:resolve("local", callback)` on a mirrored group, then check readiness and persistence. [`prefs:resolve`](api/prefs-persistence.md) |
+| `settings_path_unavailable` | The Windows CRT could not represent the profile path, and Windows supplied no usable ASCII short name. Existing files are preserved. Local storage works for a Windows profile whose path the current system code page supports. |
+| `settings_storage_unavailable`, `settings_read_failed`, `settings_write_failed` | Check the group's storage policy, the negotiated scope capability, that the parent folder exists and that the file is accessible. A custom provider must return the saved values on its next read. [Storage contracts](api/settings-custom-storage.md) |
+
+## Report a problem
+
+A small reproduction names six things: the input that triggered it, the current menu or world, the action or group ID, both versions, the first failing status and the value you expected.
+
+The numbered log line of Demo Beta tells a missing input from a double dispatch. [Run Demo Beta](quick-start.md)

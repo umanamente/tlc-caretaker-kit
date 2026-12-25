@@ -9,19 +9,17 @@ Caretaker Kit 1.5.0 targets The Last Caretaker, Steam Update 8 (build `27464364`
 
 Kit follows the game's language. Choose **Caretaker Kit → Interface language** to override the game for Kit menus and messages. **Use game language** follows all 14 game cultures and falls back to English when the language is unavailable. Each mod supplies its own action names and setting labels.
 
-## Mod preferences
+## Mod Settings
 
-Open **Caretaker Kit → Other mods’ hotkeys** for a read-only list of shortcuts found in enabled Lua mods. Expand an entry to see the source file and line. For example, a direct `RegisterKeyBind(Key.F9, ...)` appears as F9. A computed key means the script chooses the key at runtime. For OrganizedCaretaker, the list also includes explicit shortcuts from its Config.ini. Choose **Refresh** after changing a mod or its configuration. A source entry can be conditional on a game or menu state.
+Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. Select a mod in the list to see its settings, actions and shortcuts.
 
-The ⚒ icon marks this tab as a diagnostic tool. The tab is available with Debug on or off. Amber keys and the count indicate likely conflicts between actions that can receive the same shortcut. Each combination counts once. For example, two global F9 menu shortcuts warn on both rows. Escape to close a mod window, Enter to submit, and left click inside a window stay in the list. Choose **Show all matches** to see expected overlaps and possible matches with an explanation. Two raw Escape handlers may both fire if their windows are open. Open the tab or choose **Refresh** to check the current window state for supported mods. A mod with an unrecognized handler has an unknown context. Modified shortcuts are checked separately, and game action names and keys come from the player's current control profile.
+Hover over a field’s information icon or click it to read the author’s help. The reset arrow appears beside a value that differs from its default. Hover over the arrow to see the default.
 
-If **Mod Settings** takes a few seconds to open, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
-
-Select a mod in **Mod Settings**. Hover over a field’s information icon or click it to read the author’s help. The reset arrow appears beside a value that differs from its default. Hover over the arrow to see the default. **OK** applies edits and **Revert** discards the pending edits in all sections. When the value beside a slider has a frame, click it to type an exact number.
-
-Enable **Debug** to see development tools or **Cheat** to see settings that grant a gameplay advantage. Both filters apply to all mods, and Kit remembers them the next time you open the game. Hiding a field preserves its saved value.
+Switches show your selection immediately. **Changed** marks draft edits. **OK** applies them, **Cancel** closes the window and **Revert** discards the pending edits in all sections while keeping the window open. When the value beside a slider has a frame, click it to type an exact number. While a mod saves in the background, the menu displays **Saving…** until the mod confirms.
 
 Mods that supply translations can offer their own language picker. Choosing a language previews the translated form while preserving your other edits. From the pause menu, choosing a gameplay action resumes play and opens the mod’s window. When there are pending edits, choose whether to apply or discard them, or stay in settings.
+
+If **Mod Settings** takes a few seconds to open, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
 
 ## Organize the mod list
 
@@ -35,28 +33,6 @@ Mods appear in the categories their authors chose. **Uncategorized** holds the r
 - Type in **Search mods** to filter by mod or category name. **Esc** clears the search.
 
 To undo your categories, names and order, open **⋯** above the list and choose **Restore authors’ layout**. Favorites stay. Mods that you disable keep their place for when they return.
-
-## Changes that need a restart
-
-Select **Game restart required** above **Mod Settings** in the title or pause menu, or select the amber strip inside the window. The number counts saved settings that differ from their values at launch and require a restart. The list groups these settings by mod. Select a row to go to its editor. A filtered row is revealed temporarily without changing the global filters.
-
-The arrow in the list restores that setting's startup value. **Restore startup values** restores the listed settings together. Both prepare edits for review. **OK** saves all your edits, including any other pending changes. **Revert** discards all unsaved edits. The arrow in the regular field editor still selects the mod's default.
-
-The notice clears when the last difference is saved back to its startup value or you restart the game. Kit compares the first available values for the active profile and world separately. A temporarily unavailable group returns to the comparison when it loads. For world settings, check the save status and save your game before exiting.
-
-## Mod compatibility
-
-In **Mod Settings**, enable the **Debug** filter and open **Caretaker Kit → Compatibility**. Each detected SDK mod lists its version, embedded SDK version, Kit version, negotiated protocol and available features. A mod with no common protocol stays in standalone mode.
-
-**Client update available** means the mod author can update the embedded SDK. If Kit lacks a requested feature, the report asks the player to update Kit. SDK update notices appear only in this debug tab.
-
-Choose **Copy for author** and paste the report into a message. If the game browser cannot write to the clipboard, it selects the report so you can press **Ctrl+C** or use **Copy** from the context menu. The report includes mod details, versions, capabilities and the official SDK link when the build manifest supplies one.
-
-## Unavailable settings
-
-In **Mod Settings**, a world-only group asks you to load a save. While a group is waiting, **Stop waiting** pauses its background reads until you select **Retry**, even if you close and reopen the menu. This button is available for mods using SDK 0.13 or later. Other groups continue updating. After seven seconds you can retry or expand **Details for the mod author**. A read error offers these actions immediately. **Copy for author** copies the short report so you can send it yourself.
-
-Other settings remain editable. **OK** applies available edits and keeps the window open if some edits are still waiting for their group. If the group has a new revision when it returns, review the current value and choose **Keep my value** to confirm your edit. **Revert** discards pending edits.
 
 ## Shortcuts
 
@@ -86,9 +62,23 @@ Enter a name and choose **Create set** for another layout. Use **Rename**, choos
 
 For example, you can assign colors across eight pages of eight actions, choose **OK**, and find the same colors after a restart. Kit reads existing `wheel.ck` files when you update.
 
-## Local settings
+### Arrange the wheel
 
-Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
+From the title or pause menu, open **Mod Settings → Caretaker Kit → Open settings**. The editor uses the same **OK**, **Cancel** and **Revert** controls as other settings.
+
+- Drag an action to move it. The source dims and gets a dashed outline, a badge follows the pointer, and the destination previews the icon, label and color. Release to move, or press **Esc** to cancel. Two occupied slots swap.
+- The tray below the wheel contains unassigned actions. Drag an action to the wheel to assign it, or back to the highlighted tray to free its slot. Dropping a tray action onto an occupied slot returns the previous action to the tray.
+- Click a sector or its label, or choose **Assign slot**, to edit its assignment and color. Empty sectors use a neutral fill and regain their chosen color when reassigned.
+
+Adding a mod preserves existing positions. Empty slots keep their numbers, omit labels and leader lines, and leave the wheel open when clicked. Expanding to 8 or 12 slots preserves the four cardinal directions. From 8 to 12, each diagonal moves 15° clockwise within its quadrant. Shrinking keeps matching directions and returns displaced actions to the tray.
+
+## Changes that need a restart
+
+Select **Game restart required** above **Mod Settings** in the title or pause menu, or select the amber strip inside the window. The number counts saved settings that differ from their values at launch and require a restart. The list groups these settings by mod. Select a row to go to its editor. A filtered row is revealed temporarily without changing the global filters.
+
+The arrow in the list restores that setting's startup value. **Restore startup values** restores the listed settings together. Both prepare edits for review. **OK** saves all your edits, including any other pending changes. **Revert** discards all unsaved edits. The arrow in the regular field editor still selects the mod's default.
+
+The notice clears when the last difference is saved back to its startup value or you restart the game. Kit compares the first available values for the active profile and world separately. A temporarily unavailable group returns to the comparison when it loads. For world settings, check the save status and save your game before exiting.
 
 ## Profile and world settings
 
@@ -100,6 +90,38 @@ If the pending copy and the loaded data diverge, choose **Use game data** or **U
 
 Kit includes world data and a profile snapshot in normal game saves. Its local `.ck` files live in `Voyage/Saved`, outside `SaveGames`. On a fresh installation, loading a world containing a profile snapshot makes that snapshot available. Steam Cloud transfer remains unverified.
 
-To update, close the game and extract the new player ZIP over the previous installation. The Kit directory stores shortcuts in `bindings.ck` and the layout in `wheel.ck`. To uninstall, close the game and remove the CaretakerKit folder from Mods. Keep copies of these files if you want to restore those settings later.
+## Unavailable settings
+
+In **Mod Settings**, a world-only group asks you to load a save. While a group is waiting, **Stop waiting** pauses its background reads until you select **Retry**, even if you close and reopen the menu. This button is available for mods using SDK 0.13 or later. Other groups continue updating. After seven seconds you can retry or expand **Details for the mod author**. A read error offers these actions immediately. **Copy for author** copies the short report so you can send it yourself.
+
+Other settings remain editable. **OK** applies available edits and keeps the window open if some edits are still waiting for their group. If the group has a new revision when it returns, review the current value and choose **Keep my value** to confirm your edit. **Revert** discards pending edits.
+
+## Debug and Cheat filters
+
+Enable **Debug** to see development tools or **Cheat** to see settings that grant a gameplay advantage. Both filters apply to all mods, and Kit remembers them the next time you open the game. Hiding a field preserves its saved value.
 
 The symbols beside the global Debug and Cheats filters also identify tagged fields. The bottom of a mod’s settings lists hidden fields by the filters that hide them. Authors can keep a tagged field visible with either filter off.
+
+## Mod compatibility
+
+In **Mod Settings**, enable the **Debug** filter and open **Caretaker Kit → Compatibility**. Each detected SDK mod lists its version, embedded SDK version, Kit version, negotiated protocol and available features. A mod with no common protocol stays in standalone mode.
+
+**Client update available** means the mod author can update the embedded SDK. If Kit lacks a requested feature, the report asks the player to update Kit. SDK update notices appear only in this debug tab.
+
+Choose **Copy for author** and paste the report into a message. If the game browser cannot write to the clipboard, it selects the report so you can press **Ctrl+C** or use **Copy** from the context menu. The report includes mod details, versions, capabilities and the official SDK link when the build manifest supplies one.
+
+## Other mods’ hotkeys
+
+Open **Caretaker Kit → Other mods’ hotkeys** for a read-only list of shortcuts found in enabled Lua mods. Expand an entry to see the source file and line. For example, a direct `RegisterKeyBind(Key.F9, ...)` appears as F9. A computed key means the script chooses the key at runtime. For OrganizedCaretaker, the list also includes explicit shortcuts from its Config.ini. Choose **Refresh** after changing a mod or its configuration. A source entry can be conditional on a game or menu state.
+
+The ⚒ icon marks this tab as a diagnostic tool. It is available with Debug on or off. Amber keys and the count indicate likely conflicts between actions that can receive the same shortcut. Each combination counts once. For example, two global F9 menu shortcuts warn on both rows. Escape to close a mod window, Enter to submit, and left click inside a window stay in the list. Choose **Show all matches** to see expected overlaps and possible matches with an explanation. Two raw Escape handlers may both fire if their windows are open. Open the tab or choose **Refresh** to check the current window state for supported mods. A mod with an unrecognized handler has an unknown context. Modified shortcuts are checked separately, and game action names and keys come from the player's current control profile.
+
+## Local settings
+
+Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
+
+## Update and uninstall
+
+To update, close the game and extract the new player ZIP over the previous installation. Your shortcuts and wheel layout are kept.
+
+To uninstall, close the game and remove the CaretakerKit folder from Mods. That folder stores shortcuts in `bindings.ck` and the wheel layout in `wheel.ck`. Keep copies of these two files if you want to restore those settings later.
