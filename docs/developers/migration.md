@@ -1,10 +1,22 @@
 # Connect an existing mod
 
-Start from the installed mod's `Scripts/main.lua`. Find the function which performs the action, the current `RegisterKeyBind` call, any ownership check for the mod's window, the settings reader and writer, and the existing `ModRef.OnUnload`. Record a standalone run before changing them. Keep the mod's package layout, ID choices and license in view. [Installable example](examples.md)
+This guide adds Caretaker Kit to a mod that already works. You keep your own functions. You only change who registers the shortcut and who reads and writes the settings. [Installable example](examples.md)
 
-## Transfer ownership of a shortcut
+## Before you change anything
 
-Suppose the existing mod binds `Ctrl+Shift+F10` to `openWindow` and closes its window during unload. Keep those owner functions. Replace the old registration and extend the same unload handler. The example assumes `openWindow`, `windowOwnsInput` and `closeWindow` already exist in the mod.
+Open the installed mod's `Scripts/main.lua` and find these five things:
+
+1. The function that performs the action.
+2. The current `RegisterKeyBind` call.
+3. Any check that tells whether the mod's window owns the input.
+4. The code that reads and writes settings.
+5. The existing `ModRef.OnUnload`.
+
+Run the mod once without Kit and note how it behaves. You will compare against this later. Keep the mod's package layout, IDs and license as they are.
+
+## Move the shortcut to the SDK
+
+Suppose the mod binds `Ctrl+Shift+F10` to `openWindow` and closes its window during unload. Keep those functions. Replace the old key registration and extend the same unload handler. The example assumes `openWindow`, `windowOwnsInput` and `closeWindow` already exist in the mod.
 
 ```diff
 -RegisterKeyBind(Key.F10, { ModifierKey.CONTROL, ModifierKey.SHIFT }, openWindow)
@@ -24,27 +36,49 @@ Suppose the existing mod binds `Ctrl+Shift+F10` to `openWindow` and closes its w
  end
 ```
 
-Wire each entry point to the named action once. If the original hotkey toggled a window, keep that toggle in `run`. `ownsInput` allows the shortcut to reach the action while the window has the cursor. A `gameplay` action selected from pause runs when gameplay resumes. Use `context = "any"` for a command that can actually run without a character. Call `mod.actions.invoke(open)` from your own game-thread button handler if it should share the same checks.
+What to keep in mind:
 
-## Preserve existing preferences
+- Register each action once and point every entry point at it.
+- If the old hotkey toggled a window, keep that toggle inside `run`.
+- `ownsInput` lets the shortcut reach the action while your window has the cursor.
+- A `gameplay` action chosen from the pause menu runs when gameplay resumes. Use `context = "any"` only for a command that can really run without a character.
+- If your own button should go through the same checks, call `mod.actions.invoke(open)` from its handler on the game thread.
 
-| Existing source | Integration |
+[`mod.actions.register`](api/actions-register.md) · [`mod.bindings.register`](api/bindings-register.md)
+
+## Keep the existing settings
+
+Pick the row that matches how your mod stores settings today.
+
+| Your mod has | What to do |
 |---|---|
-| Existing reader and writer | Supply `storage.read()` and `storage.apply(changes, sourceRevision)`. Return a revision that changes with the underlying data. Make an acknowledged write visible to the reader. Keep both UIs on this path. |
-| Existing INI | For a file deployed by a mod manager, call `client.prepareUserFile` with its legacy path and the packaged template. Read the returned path at startup and use `client.settingsFile(path, ini.codec(mapping))` for edits. An existing external user-owned INI can continue to use its original path. [Beacon Log mapping](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) |
-| Move from an old store to local JSON | Use `importFrom`. Return `nil, "missing"` for a missing source. Supply a valid table for a successful read. Test first launch, restart and a corrupt destination. [Import module](examples/import_ini.lua) |
-| Existing save or account data | Identify the account or world before reading. Surface a temporary status while waiting. For migration into a Kit scope, submit validated values when the new handle is ready and record migration only after confirmed success. [Storage and conflict handling](api/settings-scoped.md) |
+| Its own reader and writer | Pass `storage.read()` and `storage.apply(changes, sourceRevision)`. Return a revision that changes when the data changes. After a successful write, the reader must return the new values. Make your own UI use this path too. [Custom storage](api/settings-custom-storage.md) |
+| An INI file | If a mod manager deploys the file, call `client.prepareUserFile` with its old path and the packaged template. Read the returned path at startup and use `client.settingsFile(path, ini.codec(mapping))` for edits. An INI that the user already owns outside the mod can keep its original path. [`client.prepareUserFile`](api/client-prepareUserFile.md) · [Beacon Log mapping](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) |
+| An old store that you want to replace with Kit's JSON | Use `importFrom`. Return `nil, "missing"` when the old file is absent and a table of values when it was read. Test the first launch, a restart and a corrupt destination. [One-time import](api/settings-import.md) · [Import module](examples/import_ini.lua) |
+| Data in the game save or tied to the account | Identify the account or world before reading. Show a temporary status while waiting. To move into a Kit scope, submit validated values when the new handle is ready, and mark the migration done only after the write is confirmed. [Profile and world settings](api/settings-scoped.md) |
 
-Subscribe once with `prefs:onChanged`, then read the initial value explicitly. Write from your own UI through `prefs:set` or `prefs:apply`. When a separate system changes the underlying store, use `prefs:reload()`. Treat boolean `false` as data and check readiness separately. For async writes keep the edited draft until completion and accommodate both synchronous and pending returns.
+Then follow these rules in your code:
+
+- Subscribe once with `prefs:onChanged`, then read the first value yourself.
+- Write from your own UI through `prefs:set` or `prefs:apply`.
+- When something else changes the stored data, call `prefs:reload()`.
+- `false` is a real value. Check the status separately to know whether the group is ready.
+- For asynchronous writes, keep the edited draft until the write completes. Handle both an immediate result and `"pending"`.
 
 ## Upgrade an embedded SDK
 
-To move from development SDK 0.14.1 to the first public SDK 1.0.0, replace the embedded modules and keep the existing registrations. The public API, stable IDs and saved data carry over. For mods upgrading from 0.14.0, this also fixes a false `settings_conflict` on an unchanged JSON or INI file. Concurrent edits to the underlying file still require a fresh read.
+1. Replace the whole private client file with the new one. If the mod ships the INI helper, update it from the same SDK.
+2. Keep the MIT license and keep all mod, group, field and action IDs.
+3. Compare your private file with the hash in the SDK manifest.
 
-Replace the entire private client with the chosen distribution and update the INI helper from that SDK if the mod ships it. Retain the MIT license. Keep mod, group, field and action IDs stable. Compare your private file with the manifest hash. Check `client.CLIENT_VERSION` for diagnostics and ask `mod:supports(...)` for the actual capability. See the compatibility report for the host, mod and client versions.
+Use `client.CLIENT_VERSION` for diagnostics and `mod:supports(...)` to learn what actually works. The compatibility report shows the host, mod and client versions.
 
-## Verify the packaged mod
+Moving from development SDK 0.14.1 to the first public SDK 1.0.0 needs only these steps. The public API, stable IDs and saved data carry over. For mods on 0.14.0, the upgrade also fixes a false `settings_conflict` on an unchanged JSON or INI file. Concurrent edits to the file itself still require a fresh read.
 
-1. Test the installed mod ZIP with only UE4SS. Exercise the original action, existing UI and preferences. A single recognized press should cause one invocation.
-2. Install Kit. Trigger the same action from each advertised surface. Rebind the action, apply, return to gameplay and verify the new key. Make one edit in each settings UI, restart and compare the resulting values.
-3. Check unload and subsequent startup, including the owner's original cleanup. If one feature is optional, test with a host lacking it. Record the tested game/UE4SS, Kit and embedded SDK versions alongside the results. [Diagnostic guide](troubleshooting.md)
+## Check the packaged mod
+
+1. **Without Kit.** Install the built mod ZIP with only UE4SS. Try the original action, the existing UI and the settings. One press must cause one invocation.
+2. **With Kit.** Trigger the same action from every place it is offered. Rebind it, apply, return to gameplay and check the new key. Change one setting in each settings UI, restart and compare the values.
+3. **Unload and restart.** Check unload and the next startup, including your own cleanup. If a feature is optional, test with a host that lacks it.
+
+Write down the game, UE4SS, Kit and embedded SDK versions next to the results. [Troubleshooting](troubleshooting.md)

@@ -1,21 +1,42 @@
 # Run your first Caretaker Kit mod
 
-Start with **Demo Beta**. Its one action writes a numbered line to the UE4SS log, so you can see exactly who invoked it. The reference environment is The Last Caretaker Steam Update 8, build `27464364`, with UE4SS `527a483b`. Install a compatible UE4SS loader first.
+In about ten minutes you will install a tiny example mod, press its shortcut and see the result in a log file. Then you will add Kit and watch the same action arrive from the menu and from the quick wheel.
 
-## Install the smallest example
+The example is **Demo Beta**. It has one action, which writes a numbered line to the UE4SS log. The line says where the request came from, so you can see exactly what happened.
 
-1. Download `CaretakerKit-SDK-1.2.0.zip` under **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). From a source checkout, run `python tools/build.py --sdk` to create the archive in `dist/`. Extract it to a working directory.
-2. Close the game. In a test installation with UE4SS and no Kit host enabled, copy **only** `Mods/CaretakerKitDemoBeta` from the extracted archive into `Voyage/Binaries/Win64/ue4ss/Mods/`. The example includes its private SDK and enable marker.
-3. From the title menu, choose **Install CaretakerKit** to open the mod page. Return to the game, load a world and press **Ctrl+Shift+F7** once after regaining control of the character. Find the following line in `Voyage/Binaries/Win64/ue4ss/UE4SS.log`. On a fresh run the first counter is 1. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491)
+## Before you start
+
+- The Last Caretaker with a compatible UE4SS loader installed. The reference environment is Steam Update 8, build `27464364`, with UE4SS `527a483b`.
+- `CaretakerKit-SDK-1.2.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest), extracted to a working folder. From a source checkout, `python tools/build.py --sdk` creates the same archive in `dist/`.
+- A test installation of the game where Kit is not installed yet.
+
+## Step 1. Run the mod without Kit
+
+1. Close the game.
+2. Copy **only** `Mods/CaretakerKitDemoBeta` from the extracted archive into `Voyage/Binaries/Win64/ue4ss/Mods/`. The folder already contains its own copy of the SDK and the `enabled.txt` marker.
+3. Start the game and load a world. When you control the character, press **Ctrl+Shift+F7** once.
+4. Open `Voyage/Binaries/Win64/ue4ss/UE4SS.log` and find this line. On a fresh run the counter is 1.
 
 ```text
 [CaretakerKit Demo Beta] invocation=1 source=hotkey route=local
 ```
 
-4. Close the game. Download the player ZIP from the same release and extract its `Voyage` folder into the game directory. Restart. Open **Mod Settings**, select **Demo Beta** and choose **Ping Beta**. A new log line ends in `source=menu route=host`. In gameplay, press the original shortcut again. Its line ends in `source=hotkey route=host`.
-5. Open the quick wheel with its default **F1** shortcut and choose **Ping Beta**. Look for `source=quickMenu route=host`. If you have edited the wheel, assign the offer to a slot first. Trigger each input once and check that each adds exactly one invocation.
+`route=local` means the mod handled its own shortcut. Kit was not involved.
 
-The mod directory from the developer archive is ready to install. The source checkout stores the author's Lua under `demos/` and the distributable client under `sdk/`. The builder assembles the following tree. [Complete Demo Beta entry point](../../demos/CaretakerKitDemoBeta/Scripts/main.lua)
+The title menu also shows an **Install CaretakerKit** entry. It opens the mod page for players who want the shared menus. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491)
+
+## Step 2. Add Kit and run the same action
+
+1. Close the game. Download the player ZIP from the same release and extract its `Voyage` folder into the game directory. Start the game.
+2. Open **Mod Settings**, select **Demo Beta** and choose **Ping Beta**. The new log line ends in `source=menu route=host`.
+3. In gameplay, press **Ctrl+Shift+F7** again. The line ends in `source=hotkey route=host`.
+4. Press **F1** to open the quick wheel and choose **Ping Beta**. The line ends in `source=quickMenu route=host`. If you have edited the wheel before, assign the action to a slot first.
+
+Each input must add exactly one line. `route=host` means Kit delivered the request to the mod.
+
+## What is inside the example
+
+The mod folder from the archive is ready to install. In the source checkout, the example's Lua is under `demos/` and the SDK client is under `sdk/`. The builder assembles this tree. [Complete Demo Beta entry point](../../demos/CaretakerKitDemoBeta/Scripts/main.lua)
 
 ```text
 ue4ss/Mods/CaretakerKitDemoBeta/
@@ -26,19 +47,47 @@ ue4ss/Mods/CaretakerKitDemoBeta/
         ck_demo_beta/vendor/CaretakerKitClient.lua
 ```
 
-## Make it yours
+`main.lua` does four things at startup:
 
-Rename the mod directory and its private Lua module, then change the `require` in `main.lua` to match. Set your own `modId`, `modVersion` and public `modName`. Give the action a stable local ID and replace its `run(event)` callback with your existing behavior. Pick a default chord that works in the target game. Kit remembers player assignments by mod and action ID.
+1. Connects with `client.connect`.
+2. Registers the action and its default shortcut. The SDK routes that one shortcut even if the player installs Kit later.
+3. Adds a page for the Kit menu inside `whenAvailable`, which runs only when a host is present.
+4. Disconnects when the mod unloads.
 
-Call `connect`, register the action and its default binding at startup. The SDK routes one shortcut even if the player later installs Kit. Add a host page with `whenAvailable` and disconnect during unload. In Demo Beta the same registration is used for the wheel and the shortcut.
+The same action is offered to the wheel and bound to the shortcut:
 
 ```lua
 assert(mod.quickMenu.offer(action, { text = "PING", background = "#5C452B", foreground = "#FFE1A7", direction = "E" }))
 assert(mod.bindings.register(action, { default = "Ctrl+Shift+F7", showIn = { framework = true } }))
 ```
 
-Include the MIT license with the mod. To check a private client against the archive on Windows, run `Get-FileHash .\Mods\CaretakerKitDemoBeta\Scripts\ck_demo_beta\vendor\CaretakerKitClient.lua -Algorithm SHA256` from the extracted archive and compare it with `clientSha256` in the root `BUILDINFO.json`. Updating the standalone SDK replaces the private Lua file in your mod's next release.
+## Step 3. Make it yours
 
-## Add a setting you can see working
+1. Rename the mod folder and its private Lua module. Change the `require` in `main.lua` to match.
+2. Set your own `modId`, `modVersion` and public `modName`.
+3. Give the action a stable local ID and replace its `run(event)` callback with your own behavior. Kit remembers player assignments by mod ID and action ID, so do not change them later.
+4. Pick a default shortcut that works in the game.
+5. Include the MIT license with your mod.
 
-Install the packaged `Mods/BeaconLog` in the same way. It uses **Ctrl+Shift+F10**. The report initially prints `range=35m` with a fresh example configuration. In **Mod Settings → Beacon Log**, turn off **Show range** and confirm with **OK**. The next report prints `range=hidden`. Restart and check the same result. The example also supplies English and Russian labels and a numeric slider. [Example files and INI walkthrough](examples.md) · [Integrating an existing mod](migration.md) · [SDK reference](api.md)
+To update the SDK later, replace the private Lua file in your mod's next release.
+
+To check that your copy of the client matches the archive, run this on Windows from the extracted archive. Compare the result with `clientSha256` in the root `BUILDINFO.json`.
+
+```text
+Get-FileHash .\Mods\CaretakerKitDemoBeta\Scripts\ck_demo_beta\vendor\CaretakerKitClient.lua -Algorithm SHA256
+```
+
+## Step 4. See a setting work
+
+Install the packaged `Mods/BeaconLog` in the same way. Its shortcut is **Ctrl+Shift+F10**.
+
+1. Press the shortcut. With a fresh example configuration the report prints `range=35m`.
+2. In **Mod Settings → Beacon Log**, turn off **Show range** and confirm with **OK**.
+3. Press the shortcut again. The report prints `range=hidden`.
+4. Restart the game and check that the result is the same.
+
+The example also has English and Russian labels and a numeric slider.
+
+## Where to go next
+
+[Example files and INI walkthrough](examples.md) · [Add Kit to an existing mod](migration.md) · [API reference](api.md)
