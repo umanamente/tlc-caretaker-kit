@@ -205,6 +205,66 @@ class PreferencesTest(unittest.TestCase):
             assert(fields.number.alwaysVisible==nil)
         ''')
 
+    SLIDER = '''
+        function slider(ui, domain)
+            return {label="Cabinet",storage="session",fields={{id="capacity",label="Capacity",valueType="integer",default=300,
+                domain=domain or {kind="range",min=50,max=3000},ui=ui}}}
+        end
+        stops = {50,300,500,1000,3000}
+    '''
+
+    def test_slider_stops_and_typed_values_reach_a_capable_host(self):
+        host = self.engine.host(features="settings.1.define,settings.2.fields,settings.2.sliderInput")
+        lua = self.consumer()
+        lua.execute(self.SLIDER + 'prefs=assert(api.settings.define("cabinet",slider({widget="slider",stops=stops,editable=true})))')
+        self.engine.ticks()
+        host.execute('''
+            field=service.clients["test.preferences"].settings.cabinet.byId.capacity
+            assert(field.widget=="slider" and field.stops=="50,300,500,1000,3000" and field.editable=="1")
+        ''')
+        # Stops guide the slider. The domain still accepts everything between them.
+        lua.execute('''
+            assert(prefs:set("capacity",750) and prefs:get("capacity")==750)
+            assert(not prefs:set("capacity",750.5) and not prefs:set("capacity",3001))
+        ''')
+
+    def test_slider_with_typed_values_is_a_number_input_on_older_hosts(self):
+        for features, widget in (("settings.1.define,settings.2.fields", "input"), ("settings.1.define", None)):
+            with self.subTest(features=features):
+                self.engine = Engine()
+                host = self.engine.host(features=features)
+                lua = self.consumer()
+                lua.execute(self.SLIDER + 'prefs=assert(api.settings.define("cabinet",slider({widget="slider",stops=stops,editable=true})))')
+                self.engine.ticks()
+                host.execute('entry=service.clients["test.preferences"]; field=entry.settings.cabinet.byId.capacity')
+                self.assertEqual(host.eval("field.widget"), widget)
+                host.execute('''
+                    assert(field.type=="number" and field.min=="50" and field.max=="3000")
+                    assert(field.stops==nil and field.editable==nil and entry.requested["settings.2.sliderInput"])
+                ''')
+
+    def test_slider_options_reject_invalid_declarations(self):
+        lua = self.consumer()
+        lua.execute(self.SLIDER + '''
+            local many={}
+            for i=1,33 do many[i]=49+i end
+            many[33]=3000
+            local bad={
+                {widget="slider",editable="yes"}, {widget="input",editable=true}, {stops=stops}, {widget="slider",stops=50},
+                {widget="slider",stops={50}}, {widget="slider",stops={50,500}}, {widget="slider",stops={100,3000}},
+                {widget="slider",stops={50,500,300,3000}}, {widget="slider",stops={50,50,3000}},
+                {widget="slider",stops={50,100.5,3000}}, {widget="slider",stops={50,"100",3000}}, {widget="slider",stops=many},
+            }
+            for i,ui in ipairs(bad) do
+                local group,reason=api.settings.define("bad",slider(ui))
+                assert(not group and reason=="invalid_settings_widget",i)
+            end
+            local group,reason=api.settings.define("bad",slider({widget="slider",editable=true},{kind="choices",values={100,300}}))
+            assert(not group and reason=="invalid_settings_widget")
+            assert(api.settings.define("plain",slider({widget="slider",editable=true})))
+            assert(api.settings.define("stops",slider({widget="slider",stops=stops})))
+        ''')
+
     def test_hidden_language_picker_falls_back_to_mod_source(self):
         lua = self.consumer()
         lua.execute('''

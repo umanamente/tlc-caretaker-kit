@@ -120,6 +120,8 @@ local function settingsModel(service, previewGroups)
                 choices[#choices + 1] = '{"id":' .. str(option.id) .. ',"label":' .. str(option.label) .. '}'
             end
             local json = service.wire.jsonValue
+            local stops = {}
+            for value in (field.stops or ""):gmatch("[^,]+") do stops[#stops+1] = json(tonumber(value)) end
             fields[#fields + 1] = table.concat({
                 '{"id":', str(group.fullId .. "/" .. field.id), ',"label":', str(field.label),
                 ',"type":', str(field.type), ',"defaultValue":', json(typedValue(field, field.default)),
@@ -128,6 +130,7 @@ local function settingsModel(service, previewGroups)
                 ',"step":', json(tonumber(field.step)), ',"restart":', field.restart == "1" and "true" or "false",
                 ',"restartFrom":', str(field.restartFrom),
                 ',"language":', field.language == "1" and "true" or "false", ',"widget":', str(field.widget), ',"description":', str(field.description), ',"tags":', str(field.tags),
+                ',"stops":[', table.concat(stops, ","), '],"editable":', field.editable == "1" and "true" or "false",
                 ',"alwaysVisible":', field.alwaysVisible == "1" and "true" or "false",
                 ',"integer":', field.integer == "1" and "true" or "false", ',"multiple":', field.multiple == "1" and "true" or "false",
                 ',"options":[', table.concat(choices, ","), ']}',

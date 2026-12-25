@@ -144,6 +144,41 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.evaluate(host.globals().update())
         self.assertTrue(page.locator("#restart-notice").is_hidden())
 
+    def test_typed_slider_value_travels_from_the_browser_to_the_sdk(self):
+        engine = Engine()
+        host = engine.host(features="settings.1.define,settings.2.fields,settings.2.sliderInput")
+        lua = engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute("""
+            mod=assert(sdk.connect({modId="test",modName="Test",modVersion="1.0.0"}))
+            prefs=assert(mod.settings.define("group",{label="Cabinet",storage="session",fields={{
+                id="capacity",label="Capacity",unit="kg",valueType="integer",default=300,
+                domain={kind="range",min=50,max=3000},
+                ui={widget="slider",stops={50,100,200,300,500,1000,1500,3000},editable=true}}}}))
+        """)
+        engine.ticks()
+        host.execute("""
+            local Settings=require("caretakerkit.mod_settings")
+            menu={service=service,_close=function() closed=true end}
+            screen={name="title"}
+            view=setmetatable({browser={ExecuteJavascript=function(_,js) last=js end}},Settings)
+            function update() view:update(menu,screen); return last end
+        """)
+        page = self.open_page("en")
+        page.set_default_timeout(2500)
+        page.evaluate(host.globals().update())
+        page.locator("#mod-test").click()
+        self.assertEqual(page.locator(".field-tick").all_text_contents(),
+                         ["50", "100", "200", "300", "500", "1000", "1500", "3000"])
+        page.get_by_role("spinbutton", name="Capacity").fill("750")
+        page.locator("#apply").click()
+        _, seq, cmd, _, payload_text = page.title().split("|")
+        self.assertEqual(cmd, "apply")
+        host.globals().value = unquote(payload_text)
+        host.execute(f'view:command(menu,screen,{int(seq)},"apply","",value); view:applyNext(menu,screen)')
+        engine.ticks()
+        self.assertEqual(lua.eval('prefs:get("capacity")'), (750, "ready"))
+
     def test_filter_icons_always_visible_and_counts_by_category(self):
         page = self.open_page("ru")
         def group(mod, specs):
@@ -301,6 +336,80 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(scales.nth(2).locator(".field-stop").count(),0)
         self.assertEqual(scales.nth(3).get_by_role("slider").get_attribute("step"),"1")
         self.assertLessEqual(scales.nth(3).locator(".field-stop").count(),17)
+
+    def open_slider(self, **spec):
+        page = self.open_page("en")
+        for name in ("mods.css", "game_input.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/" + name].decode())
+        field = dict(id="cargo/cabinet/capacity", label="Capacity", type="number", widget="slider", integer=True, unit="kg",
+                     value=300, defaultValue=300, min=50, max=3000, editable=True) | spec
+        group = dict(id="cargo/cabinet", mod="cargo", label="Cabinet", status="ready", version="1.2.3", fields=[field])
+        page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+        return page, page.get_by_role("slider", name="Capacity"), page.get_by_role("spinbutton", name="Capacity")
+
+    def test_slider_with_stops_accepts_typed_values_between_them(self):
+        page, slider, entry = self.open_slider(stops=[50, 100, 200, 300, 500, 1000, 1500, 3000])
+        fill = lambda: float(page.locator(".field-track").evaluate("t => t.style.getPropertyValue('--fill')")[:-1])
+        self.assertEqual(entry.input_value(), "300")
+        self.assertEqual(page.locator(".field-tick").count(), 8)
+        entry.fill("750")
+        self.assertAlmostEqual(float(slider.input_value()), 4.5)
+        self.assertAlmostEqual(fill(), 4.5 / 7 * 100, places=3)
+        self.assertEqual(slider.get_attribute("aria-valuetext"), "750 kg")
+        self.assertEqual(page.locator(".field-tick[aria-pressed=true]").count(), 0)
+        for key, near, stop in (("ArrowRight", "510", "1000"), ("ArrowLeft", "990", "500")):
+            entry.fill(near)
+            slider.press(key)
+            self.assertEqual(entry.input_value(), stop)
+        slider.press("ArrowRight")
+        self.assertEqual(entry.input_value(), "1000")
+        entry.fill("750")
+        box = slider.bounding_box()
+        page.mouse.click(box["x"] + box["width"] - 10, box["y"] + box["height"] / 2)
+        self.assertEqual(entry.input_value(), "3000")
+        page.get_by_role("button", name="200", exact=True).click()
+        self.assertEqual(entry.input_value(), "200")
+        entry.click()
+        entry.press("Control+a")
+        entry.press_sequentially("1234")
+        self.assertTrue(entry.evaluate("n => n === document.activeElement"))
+        page.locator("#apply").click()
+        self.assertEqual(unquote(page.title().split("|")[-1]), "cargo/cabinet/capacity:1.2.3:1234")
+
+    def test_typed_slider_value_is_checked_before_it_is_applied(self):
+        page, slider, entry = self.open_slider(stops=[50, 500, 3000])
+        error = page.locator(".field-error")
+        for text, message in (("", "Enter a valid number."), ("10.5", "Enter a valid number."),
+                              ("49", "Outside the allowed range."), ("3001", "Outside the allowed range.")):
+            with self.subTest(text=text):
+                entry.fill(text)
+                self.assertEqual(error.inner_text(), message)
+                self.assertEqual(entry.input_value(), text)
+                self.assertTrue(page.locator("#apply").is_disabled())
+        self.assertIn("legacy-position", slider.get_attribute("class"))
+        box = slider.bounding_box()
+        page.mouse.click(box["x"] + 10, box["y"] + box["height"] / 2)
+        self.assertEqual(entry.input_value(), "50")
+        self.assertTrue(error.is_hidden())
+        page.locator(".field-reset").click()
+        self.assertEqual(entry.input_value(), "300")
+
+    def test_continuous_slider_accepts_typed_values(self):
+        page, slider, entry = self.open_slider(min=-10, max=10, step=0.5, integer=False, value=-5, defaultValue=0)
+        self.assertEqual((slider.input_value(), entry.input_value()), ("-5", "-5"))
+        self.assertNotIn("legacy-position", slider.get_attribute("class") or "")
+        entry.fill("2.5")
+        self.assertEqual(slider.input_value(), "2.5")
+        slider.press("ArrowRight")
+        self.assertEqual(entry.input_value(), "3")
+        entry.fill("2.3")
+        self.assertEqual(page.locator(".field-error").inner_text(), "Use the specified step.")
+
+    def test_slider_with_stops_and_no_typed_value_shows_a_stored_value_between_them(self):
+        page, slider, entry = self.open_slider(stops=[50, 500, 3000], editable=False, value=275)
+        self.assertEqual(entry.count(), 0)
+        self.assertEqual(page.locator(".field-reading output").inner_text(), "275")
+        self.assertAlmostEqual(float(slider.input_value()), 0.5)
 
     def test_captions_of_named_stops_never_overlap(self):
         page = self.open_page("en")

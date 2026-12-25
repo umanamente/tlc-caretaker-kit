@@ -17,7 +17,7 @@ The ⚒ icon marks this tab as a diagnostic tool. The tab is available with Debu
 
 If **Mod Settings** takes a few seconds to open, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
 
-Select a mod in **Mod Settings**. Hover over a field’s information icon or click it to read the author’s help. The reset arrow appears beside a value that differs from its default. Hover over the arrow to see the default. **OK** applies edits and **Revert** discards the pending edits in all sections.
+Select a mod in **Mod Settings**. Hover over a field’s information icon or click it to read the author’s help. The reset arrow appears beside a value that differs from its default. Hover over the arrow to see the default. **OK** applies edits and **Revert** discards the pending edits in all sections. When the value beside a slider has a frame, click it to type an exact number.
 
 Enable **Debug** to see development tools or **Cheat** to see settings that grant a gameplay advantage. Both filters apply to all mods, and Kit remembers them the next time you open the game. Hiding a field preserves its saved value.
 

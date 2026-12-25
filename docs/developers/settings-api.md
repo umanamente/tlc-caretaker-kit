@@ -18,12 +18,38 @@ Each field needs a unique `id`, display `label`, a `type` or `valueType`, and a 
 | Type or domain | Values and options |
 |---|---|
 | `boolean` | Lua `true` or `false`. The normal widget is a toggle. |
-| `number` / `integer` | Finite numbers, and integral values for `integer`. Use `domain={kind="range",min=…,max=…,step=…}` or top-level `min`, `max` and `step`. Step must be positive and is measured from min or zero. Use `input` for free values or `slider` with both bounds. |
+| `number` / `integer` | Finite numbers, and integral values for `integer`. Use `domain={kind="range",min=…,max=…,step=…}` or top-level `min`, `max` and `step`. Step must be positive and is measured from min or zero. Use `input` for free values or `slider` with both bounds. A range slider also accepts `ui.stops` and `ui.editable`. |
 | `string` | Single-line UTF-8 up to 192 bytes. `textarea` also accepts tabs and line breaks, `color` expects `#RRGGBB`, `quantity` expects `"all"` or a decimal string from `"1"` through `"2147483647"`. |
 | `domain.kind="choices"` | Supply `values` with typed scalars or `{value=…,label=…}` entries. String choice values follow the ID rules. Choose `select` or `segments`, or use `slider` for numeric choices. The legacy `type="enum",options={{id=…,label=…}}` form accepts string IDs. `kind="free"` leaves the value unconstrained by a list. |
 | `multiple=true` | Use string choices, a table of selected IDs as default, and `ui={widget="checkboxes"}`. The public getter returns an array in declaration order. Storage receives IDs joined with commas. |
 
 `ui.widget` selects the control. The SDK picks a default when omitted. `unit` appears beside a value. `shortDescription` (or `hint`) supplies the short explanation. `description` accepts up to 8 KiB of help text, including paragraphs, list lines, bold and inline code. `restart=true` marks a change needing restart. `legacyAction` associates an old action row with a new field. `tags` lists filters and `alwaysVisible=true` keeps a tagged field visible. `validate(value, proposed)` can reject a changed field before group validation. `acceptStored(value)` can admit specific historical values when reading a tightened domain. It does not authorize new edits outside the current domain. [Examples of field declarations](README.md#field-domains-and-controls)
+
+### Sliders with typed values
+
+A range slider accepts two optional `ui` settings. They can be used separately or together.
+
+| `ui` option | Contract |
+|---|---|
+| `editable=true` | Replaces the reading beside the slider with a number field. A typed value must satisfy `min`, `max`, `step` and the `integer` type. |
+| `stops={…}` | 2–32 numbers in ascending order, starting at `min` and ending at `max`. Every stop must be allowed by the domain. The slider selects only these values and spaces them evenly. Up to eight stops get captions. |
+
+```lua
+local cabinet = assert(mod.settings.define("cabinet", {
+    label = "Cabinet",
+    fields = {{
+        id = "capacity", label = "Capacity", unit = "kg", valueType = "integer", default = 300,
+        domain = {kind = "range", min = 50, max = 3000},
+        ui = {widget = "slider", stops = {50, 100, 200, 300, 500, 1000, 1500, 3000}, editable = true},
+    }},
+}))
+```
+
+The player can drag to 500 or type 750. At 750 the thumb stands halfway between 500 and 1000, and the next arrow key press moves to the neighbouring stop. Stops position the slider and leave the domain unchanged, so `prefs:set("capacity", 750)` and a stored 750 are valid even without `editable`.
+
+These options negotiate `settings.2.sliderInput`. An older host with `settings.2.fields` shows a number input with the same bounds. Stored values and validation are the same on every host. Stops outside the domain, unsorted stops, or either option on a choices domain or another widget return `invalid_settings_widget`.
+
+To convert a choices slider, replace `domain={kind="choices",values={…}}` with a range from the first to the last choice and move the values to `ui.stops`. Existing numeric values remain valid. Custom choice captions have no equivalent in `stops`, so keep the choices domain when the captions carry meaning. [Working example](../../demos/BeaconLog/Scripts/beacon_log/settings.lua)
 
 ### Settings that need a game restart
 

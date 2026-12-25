@@ -49,6 +49,10 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 .field-reading { display:inline-grid; min-width:3ch; max-width:100%; text-align:right; font-variant-numeric:tabular-nums }
 .field-reading > * { grid-area:1 / 1; min-width:0; overflow-wrap:anywhere }
 .field-reading > span { visibility:hidden; height:0; overflow:hidden }
+.field-reading.editable { margin-inline-start:10px }
+.field-reading.editable > span { padding-inline:10px }
+.field-reading.editable > input { width:100%; min-width:5ch; box-sizing:border-box; padding-inline:8px; text-align:right; font-variant-numeric:inherit }
+.field-reading.editable > input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0 }
 .field-unit { border-left:1px solid var(--line); padding-left:7px; color:var(--aqua); font-size:.85em }
 .field-tag { color:var(--gold); padding-inline:4px; font-size:.85em }
 .preference-help { display:inline-block; }

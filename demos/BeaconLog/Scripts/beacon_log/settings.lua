@@ -28,7 +28,8 @@ function M.register(mod, client, modRoot)
         fields = {
             { id = "showRange", label = text:key("visible"), type = "boolean", default = true },
             { id = "radius", label = text:key("radius"), valueType = "integer", default = 35,
-                domain = { kind = "choices", values = { 25, 35, 50 } }, ui = { widget = "slider" } },
+                domain = { kind = "range", min = 5, max = 200 },
+                ui = { widget = "slider", stops = { 5, 25, 35, 50, 100, 200 }, editable = true } },
         },
     }))
     return group, text

@@ -613,11 +613,21 @@
         paint = () => buttons.forEach((node,i) => node.setAttribute("aria-pressed",String(current === options[i].id)));
       }
     } else if (widget === "slider") {
+      // Choices and declared stops are evenly spaced, so the range input holds an index into them.
+      const stops = options.length ? options : (field.stops || []).map(n => ({id:String(n),label:String(n)}));
+      const step = field.step ?? (field.integer ? 1 : "any");
       input.type = "range";
-      input.min = options.length ? 0 : field.min; input.max = options.length ? options.length-1 : field.max;
-      input.step = options.length ? 1 : (field.step ?? (field.integer ? 1 : "any"));
+      input.min = stops.length ? 0 : field.min; input.max = stops.length ? stops.length-1 : field.max;
+      input.step = stops.length ? 1 : step;
       const scale = element("div","field-scale"), ticks = element("div","field-ticks");
-      const output = element("output"), reading = element("div","field-reading");
+      const output = element(field.editable ? "input" : "output"), reading = element("div","field-reading");
+      if (field.editable) {
+        reading.classList.add("editable");
+        name(output);
+        output.id = input.id + "-value"; output.type = "number"; output.className = "text";
+        output.min = field.min; output.max = field.max; output.step = step; output.required = true;
+        output.oninput = () => choose(output.value);
+      }
       // Invisible copies of the widest readings keep the track in place while the value changes.
       const readings = options.length ? options.map(opt => opt.label)
         : [field.min, field.max, field.min + (field.step ?? 0), field.max - (field.step ?? 0), field.defaultValue, field.value]
@@ -628,35 +638,58 @@
         reading.append(size);
       }
       reading.append(output);
-      input.oninput = () => choose(options.length ? options[input.valueAsNumber].id : input.value);
+      const pick = () => choose(stops.length ? stops[Math.round(input.valueAsNumber)].id : input.value);
+      input.oninput = pick;
       const rail = element("div","field-rail");
       const track = sliderTrack(input);
       rail.append(track,input);
       scale.append(rail);
       input.onclick = () => {
-        if (input.classList.contains("legacy-position")) choose(options[input.valueAsNumber].id);
+        if (input.classList.contains("legacy-position")) pick();
+      };
+      input.onkeydown = event => {
+        // Between stops, the first arrow press moves to the neighbouring stop on that side.
+        const at = input.valueAsNumber, up = ["ArrowRight","ArrowUp"].includes(event.key);
+        if (!stops.length || Number.isInteger(at) || !up && !["ArrowLeft","ArrowDown"].includes(event.key)) return;
+        event.preventDefault();
+        choose(stops[up ? Math.ceil(at) : Math.floor(at)].id);
+      };
+      // The thumb's position, or null for a value the slider cannot show.
+      const locate = () => {
+        const exact = stops.findIndex(stop => equalValue(field,stop.id,current));
+        if (exact >= 0) return exact;
+        if (options.length) return null;
+        const value = Number(current);
+        if (!stops.length && !field.editable) return current;
+        if (current === "" || !(value >= field.min && value <= field.max)) return null;
+        if (!stops.length) return value;
+        const next = stops.findIndex(stop => Number(stop.id) > value);
+        const from = Number(stops[next-1].id), to = Number(stops[next].id);
+        return next - 1 + (value - from) / (to - from);
       };
       // Long catalogs still use the slider. fitCaptions makes room for the captions of short ones.
-      if (options.length && options.length <= 8) {
-        options.forEach((opt,i) => {
+      if (stops.length && stops.length <= 8) {
+        stops.forEach((opt,i) => {
           const tick = button(opt.label,"field-tick",null,() => choose(opt.id));
-          tick.style.left = (options.length > 1 ? i / (options.length-1) * 100 : 0) + "%";
+          tick.style.left = (stops.length > 1 ? i / (stops.length-1) * 100 : 0) + "%";
           tick.disabled = disabled; ticks.append(tick);
         });
         scale.append(ticks);
       }
       root.append(scale,reading);
       paint = () => {
-        const pos = options.findIndex(o => equalValue(field,o.id,current));
+        const pos = locate(), legacy = pos === null;
         // Leave an old off-grid value intact until the player chooses a stop.
-        input.value = options.length ? Math.max(0,pos) : current;
-        const legacy = options.length > 0 && pos < 0;
+        if (stops.length) input.step = Number.isInteger(pos) ? 1 : "any";
+        input.value = legacy ? input.min : pos;
         input.classList.toggle("legacy-position",legacy);
         const span = Number(input.max) - Number(input.min);
         const fraction = span > 0 && !legacy ? (input.valueAsNumber - Number(input.min)) / span : 0;
         track.style.setProperty("--fill",fraction * 100 + "%");
-        output.textContent = pos >= 0 ? options[pos].label : current;
-        input.setAttribute("aria-valuetext",[output.textContent,field.unit].filter(Boolean).join(" "));
+        const text = options[pos]?.label ?? current;
+        if (!field.editable) output.textContent = text;
+        else if (output.value !== current) output.value = current;
+        input.setAttribute("aria-valuetext",[text,field.unit].filter(Boolean).join(" "));
         [...ticks.children].forEach((b,i) => b.setAttribute("aria-pressed",String(i===pos)));
       };
     } else if (widget === "quantity") {

@@ -109,5 +109,6 @@ Pass a namespace, integer major and feature separately, for example `mod:support
 | `settings.1.define` / `settings.1.async` | Basic settings editor / acknowledgement of deferred writes | Session, local and custom providers can be used by the mod itself. Older editors only expose supported groups. |
 | `settings.1.scoped` | Native profile/world data and persistence status | Wait for `ready` before using scoped values. Choose a local store for settings that must always work standalone. |
 | `settings.2.fields` / `settings.2.pausePolling` | Rich fields, translated metadata and controls / per-group Stop waiting and Retry | The client still validates the full schema. Older hosts receive the basic projection or lack the pause control. |
+| `settings.2.sliderInput` | Range sliders with `ui.stops` and a typed value from `ui.editable` | Older hosts show a number input. The SDK applies the same domain. |
 
 See [settings and storage calls](settings-api.md) and [diagnostic statuses](troubleshooting.md).
