@@ -272,8 +272,8 @@
       byId("cat-" + box.id)?.focus({preventScroll:true});
     };
     input.onkeydown = event => {
-      event.stopPropagation();
       if (event.key !== "Enter" && event.key !== "Escape") return;
+      event.stopPropagation();
       event.preventDefault(); // Focus moves to the heading, which Enter would collapse.
       close(event.key === "Enter");
     };

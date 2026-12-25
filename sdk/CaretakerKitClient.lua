@@ -17,8 +17,9 @@ local ASYNC_SETTINGS = "settings.1.async"
 local SCOPED_SETTINGS = "settings.1.scoped"
 local FIELD_SETTINGS = "settings.2.fields"
 local PAUSE_SETTINGS = "settings.2.pausePolling"
+local SLIDER_INPUT = "settings.2.sliderInput"
 local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,ui.1.modCategories,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
-    .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS
+    .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS .. "," .. SLIDER_INPUT
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
 local MAX_ACTIONS = 24
@@ -199,6 +200,7 @@ local encode, decode = sharedRecord.encode, sharedRecord.decode
 
 local Preferences = {}
 local MAX_PREFERENCE_GROUPS, MAX_PREFERENCE_FIELDS = 8, 24
+local MAX_SLIDER_STOPS = 32
 local NULL = {}
 
 -- Check that a settings number can be stored and compared as a finite Lua number.
@@ -251,6 +253,23 @@ local function valueAllowed(field, value)
     if not field.step then return true end
     local steps = (value - (field.min or 0)) / field.step
     return finite(steps) and math.abs(steps - math.floor(steps + 0.5)) <= 1e-7
+end
+
+-- Read ui.stops and ui.editable for a range slider. Stops must ascend from min to max through allowed values.
+local function sliderOptions(field, ui)
+    if ui.stops == nil and ui.editable == nil then return true end
+    if field.widget ~= "slider" or field.options or ui.editable ~= nil and type(ui.editable) ~= "boolean" then return false end
+    field.editable = ui.editable == true
+    if ui.stops == nil then return true end
+    if type(ui.stops) ~= "table" or #ui.stops < 2 or #ui.stops > MAX_SLIDER_STOPS then return false end
+    local stops = {}
+    for index, value in ipairs(ui.stops) do
+        if not finite(value) or not valueAllowed(field, value) or index > 1 and value <= ui.stops[index-1] then return false end
+        stops[index] = valueText(value)
+    end
+    if ui.stops[1] ~= field.min or ui.stops[#ui.stops] ~= field.max then return false end
+    field.stops = table.concat(stops, ",")
+    return true
 end
 
 local function selection(field, values)
@@ -830,6 +849,7 @@ function Preferences.define(modId, id, spec)
                 textarea = field.type == "string" and not field.options, quantity = field.type == "string" and not field.options}
             if not supported[field.widget] or field.multiple and field.widget ~= "checkboxes" then return nil, "invalid_settings_widget" end
         end
+        if not sliderOptions(field, ui) then return nil, "invalid_settings_widget" end
         if not valueAllowed(field, field.default) then return nil, "invalid_settings_default" end
         fields[index], byId[field.id] = field, field
     end
@@ -975,7 +995,8 @@ end
 
 -- Build the host's settings description from a group,
 -- with ordered fields, current revision and available values.
-function Preferences.packet(group, expanded, emit, compact)
+-- Without sliderInput, sliders that use stops or typed values are published as number inputs.
+function Preferences.packet(group, expanded, sliderInput, emit, compact)
     local packet = { label = label(group.title), status = group.status, revision = group.revision, gen = group.gen,
         async = group.async and "1" or nil, scope = group.scope, storage = group.storage, persistence = group.persistence,
         textRevision = tostring(group.textRevision or 0) }
@@ -999,12 +1020,16 @@ function Preferences.packet(group, expanded, emit, compact)
         end
         local wireType = field.type
         if not expanded and wireType == "enum" and (compact or #choices > 12) then wireType = "string" end
+        local widget = field.widget
+        if not sliderInput and (field.stops or field.editable) then widget = "input" end
         local record = encode({ id = field.id, label = label(field.spec.label) or field.label, type = wireType,
             default = valueText(field.default), value = group.status == "ready" and valueText(group.values[field.id]) or nil,
             min = field.min and valueText(field.min), max = field.max and valueText(field.max), step = field.step and valueText(field.step),
             unit = label(field.spec.unit), hint = label(field.spec.shortDescription or field.spec.hint), legacyAction = field.legacyAction,
-            widget = expanded and field.widget or nil, tags = expanded and field.tags or nil,
+            widget = expanded and widget or nil, tags = expanded and field.tags or nil,
             alwaysVisible = expanded and field.spec.alwaysVisible and "1" or nil,
+            stops = expanded and sliderInput and field.stops or nil,
+            editable = expanded and sliderInput and field.editable and "1" or nil,
             language = expanded and group.languageField == field.id and "1" or nil,
             integer = expanded and field.integer and "1" or nil, multiple = expanded and field.multiple and "1" or nil,
             parts = count > 0 and count or nil, optionCount = count > 0 and #choices or nil,
@@ -2003,22 +2028,25 @@ local function publish(state, target)
         if group.scope then requested[SCOPED_SETTINGS] = true end
         if not group.async or state.session == target and state.features[ASYNC_SETTINGS] then
             local expanded = state.features[FIELD_SETTINGS] == true
+            local sliderInput = state.features[SLIDER_INPUT] == true
             if group.rich then requested[FIELD_SETTINGS] = true end
-            if group.published ~= group.revision or group.owner ~= state.owner or group.expanded ~= expanded then
+            if group.sliderOptions then requested[SLIDER_INPUT] = true end
+            if group.published ~= group.revision or group.owner ~= state.owner or group.expanded ~= expanded
+                or group.sliderInput ~= sliderInput then
                 local key = preferenceKey(state, id)
                 local function emit(field, page, record)
                     record.owner = state.owner
                     return writePart(state, id, key .. "/" .. field .. "/" .. page, record)
                 end
                 local needsParts = expanded and (group.partsOwner ~= state.owner or group.partsText ~= group.textRevision)
-                local packet = Preferences.packet(group, expanded, needsParts and emit)
+                local packet = Preferences.packet(group, expanded, sliderInput, needsParts and emit)
                 if not packet then return end
                 packet.owner = state.owner
                 if needsParts then group.partsOwner,group.partsText = state.owner,group.textRevision end
-                group.expanded = expanded
+                group.expanded, group.sliderInput = expanded, sliderInput
                 if not expanded and not encode(packet) then
                     -- The initial advertisement must fit before a modern host can negotiate paging.
-                    packet = Preferences.packet(group, false, nil, true)
+                    packet = Preferences.packet(group, false, false, nil, true)
                     if not packet then return end
                     packet.owner = state.owner
                 end
@@ -2095,7 +2123,9 @@ local function handleReply(state, hello, reply)
         return
     end
     local first = state.session == nil
-    if state.features[ASYNC_SETTINGS] ~= features[ASYNC_SETTINGS] or state.features[FIELD_SETTINGS] ~= features[FIELD_SETTINGS] then state.revision = state.revision + 1 end
+    for _, feature in ipairs({ ASYNC_SETTINGS, FIELD_SETTINGS, SLIDER_INPUT }) do
+        if state.features[feature] ~= features[feature] then state.revision = state.revision + 1; break end
+    end
     state.session, state.features, state.status = hello.session, features, "connected"
     for id, binding in pairs(state.bindings) do
         local route = features["bindings.1.route"] and decode(reply["r." .. id])
@@ -2145,7 +2175,7 @@ local function previewLanguage(state, group, command)
     local ok, published = pcall(function()
         for id, current in pairs(state.preferences) do
             local key = "preview/" .. state.id .. "/" .. id
-            local packet = Preferences.packet(current, true, function(field, page, part)
+            local packet = Preferences.packet(current, true, state.features[SLIDER_INPUT] == true, function(field, page, part)
                 return emit(id, key .. "/" .. field .. "/" .. page, part)
             end)
             if not packet or not emit(id, key, packet) then return false end
@@ -2540,8 +2570,9 @@ function Client.connect(options)
         if count >= MAX_PREFERENCE_GROUPS and not state.preferences[id] then return nil, "settings_group_limit" end
         for _, field in ipairs(group.fields) do
             if field.widget or field.spec.description or field.spec.domain or field.tags ~= "" or field.options and #field.options > 12 then group.rich = true end
+            if field.stops or field.editable then group.sliderOptions = true end
         end
-        local model = Preferences.packet(group, true)
+        local model = Preferences.packet(group, true, true)
         local sample = model and encode(model)
         if not sample or #sample > MAX_RECORD - MAX_PREFERENCE_FIELDS * 230 then return nil, "settings_schema_too_large" end
         nextGeneration = nextGeneration + 1

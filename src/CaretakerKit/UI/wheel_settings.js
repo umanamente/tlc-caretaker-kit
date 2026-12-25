@@ -456,7 +456,8 @@
       if(mark && !editor.contains(mark))openEditor(Number(mark.dataset.cell||mark.dataset.label));
     });
     root.querySelector('.ck-center').addEventListener('click',()=>closeEditor(false));
-    root.addEventListener('keydown',event=>{
+    // A click on an empty area leaves the focus on the body, outside the root.
+    document.addEventListener('keydown',event=>{
       if(event.key==='Escape'){
         event.preventDefault();event.stopPropagation();
         if(editing)closeEditor(true);else send('back');

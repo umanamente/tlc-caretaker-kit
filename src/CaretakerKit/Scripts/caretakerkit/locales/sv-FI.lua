@@ -233,6 +233,7 @@ return {
     ["Reset section"] = "Återställ sektion",
     ["Restore defaults in this section"] = "Återställ standardvärden i denna sektion",
     ["Open mod settings"] = "Öppna modinställningar",
+    ["Loading…"] = "Laddar…",
     ["Loading mod settings…"] = "Laddar modinställningar…",
     ["Stop"] = "Stoppa",
     ["Could not open mod settings. Close this window and try again."] = "Kunde inte öppna modinställningar. Stäng detta fönster och försök igen.",

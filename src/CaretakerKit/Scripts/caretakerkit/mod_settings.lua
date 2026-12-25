@@ -74,6 +74,7 @@ local function html()
                 .. '<script>window.ckWheelPreview="data:image/' .. imageType .. ';base64,' .. asset(preview) .. '";</script>'
                 .. '<script>window.ckModIcons=' .. asset("mod_icons.json") .. ';</script>'
                 .. '<script>window.ckModCategories=' .. asset("mod_categories.json") .. ';</script>'
+                .. '<script>' .. asset("game_keys.js") .. '</script>'
                 .. '<script>' .. asset("shortcut.js") .. '</script>'
                 .. '<script>' .. asset("mod_list.js") .. '</script>'
                 .. '<script>' .. asset("mods.js") .. '</script></body>'
@@ -120,6 +121,8 @@ local function settingsModel(service, previewGroups)
                 choices[#choices + 1] = '{"id":' .. str(option.id) .. ',"label":' .. str(option.label) .. '}'
             end
             local json = service.wire.jsonValue
+            local stops = {}
+            for value in (field.stops or ""):gmatch("[^,]+") do stops[#stops+1] = json(tonumber(value)) end
             fields[#fields + 1] = table.concat({
                 '{"id":', str(group.fullId .. "/" .. field.id), ',"label":', str(field.label),
                 ',"type":', str(field.type), ',"defaultValue":', json(typedValue(field, field.default)),
@@ -128,6 +131,7 @@ local function settingsModel(service, previewGroups)
                 ',"step":', json(tonumber(field.step)), ',"restart":', field.restart == "1" and "true" or "false",
                 ',"restartFrom":', str(field.restartFrom),
                 ',"language":', field.language == "1" and "true" or "false", ',"widget":', str(field.widget), ',"description":', str(field.description), ',"tags":', str(field.tags),
+                ',"stops":[', table.concat(stops, ","), '],"editable":', field.editable == "1" and "true" or "false",
                 ',"alwaysVisible":', field.alwaysVisible == "1" and "true" or "false",
                 ',"integer":', field.integer == "1" and "true" or "false", ',"multiple":', field.multiple == "1" and "true" or "false",
                 ',"options":[', table.concat(choices, ","), ']}',
@@ -301,7 +305,14 @@ local function browserTitle(browser)
 end
 
 function Settings:waitForPage(menu, state)
-    if not self.browser then self:startBrowser(menu, state) end
+    if not self.browser then
+        -- Creating the browser can stall the game thread. Let the menu draw its loading state first.
+        if not self.announced then
+            self.announced = true
+            return
+        end
+        self:startBrowser(menu, state)
+    end
     assert(self.browser:IsValid(), "Mod settings browser was destroyed while loading")
     local title = browserTitle(self.browser)
     if title == BOOT_TITLE and not self.submitted then

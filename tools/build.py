@@ -90,7 +90,7 @@ def host_payload(manifest=None):
     for path in sorted((ROOT / "src/CaretakerKit/Scripts").rglob("*.lua")):
         files[f"Mods/{path.relative_to(ROOT / 'src').as_posix()}"] = path.read_bytes()
     for name in ("wheel.html", "wheel_settings.js", "game_input.css", "mod_icons.json", "mod_categories.json",
-                 "mod_list.js", "mod_list.css", "mods.js", "localization.js"):
+                 "mod_list.js", "mod_list.css", "mods.js", "localization.js", "game_keys.js"):
         path = ROOT / "src/CaretakerKit/UI" / name
         files[f"Mods/CaretakerKit/UI/{name}"] = path.read_bytes()
     # Reuse the reviewed prototype markup and stylesheet in the installed window.
@@ -120,7 +120,10 @@ def host_payload(manifest=None):
 
 
 def packaged_guide(path):
-    return path.read_bytes().replace(b"](../../demos/", b"](../../Mods/").replace(b"](../../sdk/", b"](../../SDK/")
+    data = path.read_bytes()
+    for up in (b"](../../", b"](../../../"):  # guides in docs/developers and in its api/ folder
+        data = data.replace(up + b"demos/", up + b"Mods/").replace(up + b"sdk/", up + b"SDK/")
+    return data
 
 
 def sdk_payload(manifest):

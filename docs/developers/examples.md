@@ -5,7 +5,7 @@ The developer ZIP contains three installable UE4SS mods under `Mods/`. Each incl
 | Example | What to inspect | What to try |
 |---|---|---|
 | Demo Beta | The action handler prints the source and route. The same handle drives a key, wheel and page. [main.lua](../../demos/CaretakerKitDemoBeta/Scripts/main.lua) | Press Ctrl+Shift+F7 once, then use the menu. Check the counter. |
-| Demo Alpha | The `display` group uses the built-in local JSON store. The same mod publishes a catalog icon and a built-in category. [main.lua](../../demos/CaretakerKitDemoAlpha/Scripts/main.lua) | In Mod Settings, edit **Scale**, apply and restart. Reopen the field. |
+| Demo Alpha | The `display` group uses the built-in local JSON store. The same mod publishes a catalog icon and a built-in category. [main.lua](../../demos/CaretakerKitDemoAlpha/Scripts/main.lua) | Press Ctrl+Shift+F6 for a numbered log entry. In Mod Settings, edit **Scale**, apply and restart. Reopen the field. |
 | Beacon Log | A complete mod reads and reacts to preferences, offers a shortcut and a wheel action, places itself in a nested category, and disconnects on unload. [Entry point](../../demos/BeaconLog/Scripts/main.lua) · [INI adapter and language catalogs](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) | Press Ctrl+Shift+F10. Edit the range, apply and issue the report again. Switch the mod language to Russian, then back to English. The **Logs** category in the mod list follows it. |
 
 ## Read and write an existing INI

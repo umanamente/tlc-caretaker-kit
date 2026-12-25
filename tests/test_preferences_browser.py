@@ -33,6 +33,7 @@ class PreferencesBrowserTest(unittest.TestCase):
         locale.language = language
         page.add_script_tag(content=locale.browserScript() + self.package[prefix + "localization.js"].decode())
         page.evaluate("categories => { window.ckModCategories = categories }", json.loads(self.package[prefix + "mod_categories.json"]))
+        page.add_script_tag(content=self.package[prefix + "game_keys.js"].decode())
         page.add_script_tag(content=self.package[prefix + "shortcut.js"].decode())
         page.add_script_tag(content=self.package[prefix + "mod_list.js"].decode())
         page.add_script_tag(content=self.package[prefix + "mods.js"].decode())
@@ -143,6 +144,41 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(host.eval("service.restartCount"),0)
         page.evaluate(host.globals().update())
         self.assertTrue(page.locator("#restart-notice").is_hidden())
+
+    def test_typed_slider_value_travels_from_the_browser_to_the_sdk(self):
+        engine = Engine()
+        host = engine.host(features="settings.1.define,settings.2.fields,settings.2.sliderInput")
+        lua = engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute("""
+            mod=assert(sdk.connect({modId="test",modName="Test",modVersion="1.0.0"}))
+            prefs=assert(mod.settings.define("group",{label="Cabinet",storage="session",fields={{
+                id="capacity",label="Capacity",unit="kg",valueType="integer",default=300,
+                domain={kind="range",min=50,max=3000},
+                ui={widget="slider",stops={50,100,200,300,500,1000,1500,3000},editable=true}}}}))
+        """)
+        engine.ticks()
+        host.execute("""
+            local Settings=require("caretakerkit.mod_settings")
+            menu={service=service,_close=function() closed=true end}
+            screen={name="title"}
+            view=setmetatable({browser={ExecuteJavascript=function(_,js) last=js end}},Settings)
+            function update() view:update(menu,screen); return last end
+        """)
+        page = self.open_page("en")
+        page.set_default_timeout(2500)
+        page.evaluate(host.globals().update())
+        page.locator("#mod-test").click()
+        self.assertEqual(page.locator(".field-tick").all_text_contents(),
+                         ["50", "100", "200", "300", "500", "1000", "1500", "3000"])
+        page.get_by_role("spinbutton", name="Capacity").fill("750")
+        page.locator("#apply").click()
+        _, seq, cmd, _, payload_text = page.title().split("|")
+        self.assertEqual(cmd, "apply")
+        host.globals().value = unquote(payload_text)
+        host.execute(f'view:command(menu,screen,{int(seq)},"apply","",value); view:applyNext(menu,screen)')
+        engine.ticks()
+        self.assertEqual(lua.eval('prefs:get("capacity")'), (750, "ready"))
 
     def test_filter_icons_always_visible_and_counts_by_category(self):
         page = self.open_page("ru")
@@ -301,6 +337,172 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(scales.nth(2).locator(".field-stop").count(),0)
         self.assertEqual(scales.nth(3).get_by_role("slider").get_attribute("step"),"1")
         self.assertLessEqual(scales.nth(3).locator(".field-stop").count(),17)
+
+    def open_slider(self, **spec):
+        page = self.open_page("en")
+        for name in ("mods.css", "game_input.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/" + name].decode())
+        field = dict(id="cargo/cabinet/capacity", label="Capacity", type="number", widget="slider", integer=True, unit="kg",
+                     value=300, defaultValue=300, min=50, max=3000, editable=True) | spec
+        group = dict(id="cargo/cabinet", mod="cargo", label="Cabinet", status="ready", version="1.2.3", fields=[field])
+        page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+        return page, page.get_by_role("slider", name="Capacity"), page.get_by_role("spinbutton", name="Capacity")
+
+    def test_slider_with_stops_accepts_typed_values_between_them(self):
+        page, slider, entry = self.open_slider(stops=[50, 100, 200, 300, 500, 1000, 1500, 3000])
+        fill = lambda: float(page.locator(".field-track").evaluate("t => t.style.getPropertyValue('--fill')")[:-1])
+        self.assertEqual(entry.input_value(), "300")
+        self.assertEqual(page.locator(".field-tick").count(), 8)
+        entry.fill("750")
+        self.assertAlmostEqual(float(slider.input_value()), 4.5)
+        self.assertAlmostEqual(fill(), 4.5 / 7 * 100, places=3)
+        self.assertEqual(slider.get_attribute("aria-valuetext"), "750 kg")
+        self.assertEqual(page.locator(".field-tick[aria-pressed=true]").count(), 0)
+        for key, near, stop in (("ArrowRight", "510", "1000"), ("ArrowLeft", "990", "500")):
+            entry.fill(near)
+            slider.press(key)
+            self.assertEqual(entry.input_value(), stop)
+        slider.press("ArrowRight")
+        self.assertEqual(entry.input_value(), "1000")
+        entry.fill("750")
+        box = slider.bounding_box()
+        page.mouse.click(box["x"] + box["width"] - 10, box["y"] + box["height"] / 2)
+        self.assertEqual(entry.input_value(), "3000")
+        page.get_by_role("button", name="200", exact=True).click()
+        self.assertEqual(entry.input_value(), "200")
+        entry.click()
+        entry.press("Control+a")
+        entry.press_sequentially("1234")
+        self.assertTrue(entry.evaluate("n => n === document.activeElement"))
+        page.locator("#apply").click()
+        self.assertEqual(unquote(page.title().split("|")[-1]), "cargo/cabinet/capacity:1.2.3:1234")
+
+    def test_typed_slider_value_is_checked_before_it_is_applied(self):
+        page, slider, entry = self.open_slider(stops=[50, 500, 3000])
+        error = page.locator(".field-error")
+        for text, message in (("", "Enter a valid number."), ("10.5", "Enter a valid number."),
+                              ("49", "Outside the allowed range."), ("3001", "Outside the allowed range.")):
+            with self.subTest(text=text):
+                entry.fill(text)
+                self.assertEqual(error.inner_text(), message)
+                self.assertEqual(entry.input_value(), text)
+                self.assertTrue(page.locator("#apply").is_disabled())
+        self.assertIn("legacy-position", slider.get_attribute("class"))
+        box = slider.bounding_box()
+        page.mouse.click(box["x"] + 10, box["y"] + box["height"] / 2)
+        self.assertEqual(entry.input_value(), "50")
+        self.assertTrue(error.is_hidden())
+        page.locator(".field-reset").click()
+        self.assertEqual(entry.input_value(), "300")
+
+    def test_continuous_slider_accepts_typed_values(self):
+        page, slider, entry = self.open_slider(min=-10, max=10, step=0.5, integer=False, value=-5, defaultValue=0)
+        self.assertEqual((slider.input_value(), entry.input_value()), ("-5", "-5"))
+        self.assertNotIn("legacy-position", slider.get_attribute("class") or "")
+        entry.fill("2.5")
+        self.assertEqual(slider.input_value(), "2.5")
+        slider.press("ArrowRight")
+        self.assertEqual(entry.input_value(), "3")
+        entry.fill("2.3")
+        self.assertEqual(page.locator(".field-error").inner_text(), "Use the specified step.")
+
+    def test_slider_with_stops_and_no_typed_value_shows_a_stored_value_between_them(self):
+        page, slider, entry = self.open_slider(stops=[50, 500, 3000], editable=False, value=275)
+        self.assertEqual(entry.count(), 0)
+        self.assertEqual(page.locator(".field-reading output").inner_text(), "275")
+        self.assertAlmostEqual(float(slider.input_value()), 0.5)
+
+    LEAKS = """() => {
+        window.leaked = [];
+        // An event that is still unhandled here goes back to the game.
+        for (const type of ["keydown","keyup"]) addEventListener(type,event => {
+            if (!event.defaultPrevented) leaked.push(type + " " + event.key);
+        });
+    }"""
+
+    def test_menu_keys_stay_in_the_page_and_keep_their_usual_effect(self):
+        page = self.open_page("en")
+        def field(id, **spec):
+            return dict(id="demo/a/" + id, label=id, type="string", value="x", defaultValue="x") | spec
+        fields = [field("Text"), field("Count", type="number", value=5, defaultValue=5),
+                  field("Slider", type="number", widget="slider", value=10, defaultValue=5, min=0, max=10, editable=True),
+                  field("Notes", widget="textarea"), field("Switch", type="boolean", value=False, defaultValue=False),
+                  field("Choice", options=[dict(id="x", label="X"), dict(id="y", label="Y")])]
+        group = dict(id="demo/a", mod="demo", label="Demo", status="ready", version="1.2.3", fields=fields)
+        page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+        page.evaluate(self.LEAKS)
+        text, count = page.get_by_role("textbox", name="Text"), page.get_by_role("spinbutton", name="Count")
+        slider, notes = page.get_by_role("slider", name="Slider"), page.get_by_role("textbox", name="Notes")
+        switch, search = page.get_by_role("switch", name="Switch"), page.locator(".list-search input")
+        choice = page.get_by_role("combobox", name="Choice")
+        for control in (text, count, page.get_by_role("spinbutton", name="Slider"), slider, notes, switch, search, choice):
+            for key in ("Enter", "Space", "F1", "Shift"):
+                control.press(key)
+                page.keyboard.press("Escape") if control is choice else None
+        self.assertEqual(page.evaluate("leaked"), [])
+        self.assertEqual(count.input_value(), "5")
+        self.assertEqual(sorted(notes.input_value()), ["\n", " ", "x"])
+        self.assertTrue(switch.is_checked())
+        slider.press("ArrowRight")  # Already at the end, so the browser would not use the key.
+        self.assertEqual(page.evaluate("leaked"), [])
+        for control, expected in ((text, "ab cd"), (search, "ab cd")):
+            control.fill("")
+            control.press_sequentially("ab cd")
+            self.assertEqual(control.input_value(), expected)
+        self.assertNotIn("keydown  ", page.evaluate("leaked"))
+
+    def test_buttons_act_once_and_escape_closes_the_window(self):
+        for key in ("Enter", "Space"):
+            with self.subTest(key=key):
+                page = self.open_page("en")
+                group = dict(id="demo/a", mod="demo", label="Demo", status="ready", version="1.2.3", fields=[
+                    dict(id="demo/a/on", label="On", type="boolean", value=False, defaultValue=False)])
+                page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+                page.evaluate(self.LEAKS)
+                page.get_by_role("switch", name="On").press("Space")
+                page.locator("#apply").press(key)
+                self.assertEqual(page.title().split("|")[1:3], ["1", "apply"])
+                self.assertEqual(page.evaluate("leaked"), [])
+        page = self.open_page("en")
+        page.evaluate("ckModsUpdate({actions:[],preferences:[]})")
+        page.evaluate(self.LEAKS)
+        page.evaluate("document.activeElement.blur()")
+        for key in ("Space", "Enter", "ArrowUp", "ArrowLeft", "e", "Backspace"):
+            page.keyboard.press(key)
+        self.assertEqual(page.title(), "CKM|ready")
+        page.keyboard.press("Escape")
+        self.assertEqual(page.title().split("|")[2], "close")
+        self.assertEqual(page.evaluate("leaked"), [])
+
+    def test_escape_closes_only_the_open_dialog(self):
+        page = self.open_page("en")
+        page.evaluate("ckModsUpdate({actions:[],preferences:[]})")
+        page.evaluate(self.LEAKS)
+        page.evaluate("document.body.append(Object.assign(document.createElement('dialog'),{id:'extra'})); extra.showModal()")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.evaluate("extra.open"))
+        self.assertEqual((page.title(), page.evaluate("leaked")), ("CKM|ready", []))
+
+    def test_keys_still_scroll_the_page_while_there_is_room(self):
+        page = self.open_page("en")
+        page.evaluate("ckModsUpdate({actions:[],preferences:[]})")
+        page.evaluate("""() => {
+            const box = document.createElement("div"); box.id = "box"; box.tabIndex = 0;
+            box.style.cssText = "height:100px;overflow:auto"; box.innerHTML = "<div style='height:1000px'></div>";
+            document.body.append(box); box.focus();
+        }""")
+        page.evaluate(self.LEAKS)
+        page.keyboard.press("End")
+        page.wait_for_function("box.scrollTop >= 899")
+        page.evaluate("leaked.length = 0")
+        page.keyboard.press("End")
+        page.keyboard.press("ArrowDown")
+        self.assertEqual(page.evaluate("leaked"), [])
+
+    def test_both_settings_pages_claim_game_keys(self):
+        scripts = "Mods/CaretakerKit/Scripts/caretakerkit/"
+        for name in ("mod_settings.lua", "wheel_view.lua"):
+            self.assertIn('"game_keys.js"', self.package[scripts + name].decode())
 
     def test_captions_of_named_stops_never_overlap(self):
         page = self.open_page("en")

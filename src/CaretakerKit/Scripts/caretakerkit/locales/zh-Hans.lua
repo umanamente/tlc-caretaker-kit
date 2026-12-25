@@ -233,6 +233,7 @@ return {
     ["Reset section"] = "重置此分区",
     ["Restore defaults in this section"] = "恢复此分区的默认设置",
     ["Open mod settings"] = "打开模组设置",
+    ["Loading…"] = "正在加载…",
     ["Loading mod settings…"] = "正在加载模组设置…",
     ["Stop"] = "停止",
     ["Could not open mod settings. Close this window and try again."] = "无法打开模组设置。请关闭此窗口后重试。",

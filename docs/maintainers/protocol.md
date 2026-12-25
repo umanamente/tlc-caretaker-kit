@@ -28,6 +28,8 @@ Additive fields keep the format. New capabilities negotiate independently. Chang
 
 `settings.2.fields` adds typed choice lists, editor metadata and help to the existing preference snapshots. Large choice lists use 48 options per record at `preferences/<mod>/<group>/<field>/<page>`. The host checks owner, group generation, text revision and expected count before exposing the group. A language preview uses the settings command queue and a separate `preview/` namespace. Every projection carries its session and sequence. Previewing reads the catalogs without calling storage adapters or listeners.
 
+`settings.2.sliderInput` adds `stops`, a comma-separated list of numbers, and `editable="1"` to the field record of a range slider. Without this capability the client publishes such a field with `widget="input"`.
+
 With `settings.1.define`, client fields `s.<groupId>` reference `preferences/<modId>/<groupId>` snapshots by group generation and revision. The host checks both and the owner. Snapshots carry descriptions, status and current field values. A command with `group` and `changes` uses the action request/reply queue. The client validates session, owner, generation and base revision, reads the source, applies changed fields in one storage call and reads back the result. Groups from multiple owners in one window acknowledge their writes independently.
 
 `settings.1.async` adds intermediate `settings_pending` with the same sequence. The host waits up to 30 seconds from dispatch and the editor displays progress. Completion updates the same record while session, owner and sequence match. New hosts accept synchronous forms from older clients. Clients publish asynchronous forms only after negotiating the capability.

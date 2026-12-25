@@ -448,6 +448,7 @@ class WheelInputTest(unittest.TestCase):
             menu.pump, menu.stop = ignore, ignore
             local samples = 0
             function menu:sampleShortcut() samples = samples + 1 end
+            function menu:animate() end
             service.pump, service.cancel, service.stop = ignore, ignore, ignore
             package.loaded["caretakerkit.CaretakerKitClient"] = {_wire={read=ignore, localProfile=ignore}, _menuEntry={locales={{"en","English"}}, gameLanguage=ignore, resolveLanguage=function() return "en" end}}
             local function mockStore() return function() return {} end, ignore end

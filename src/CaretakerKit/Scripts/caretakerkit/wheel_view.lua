@@ -409,7 +409,7 @@ function View:pump()
         -- LoadString is a no-op until Slate has constructed the browser. Retry after mount.
         local now = os.time()
         if not self.nextLoad or now >= self.nextLoad then
-            local settings = self.mode == "settings" and readAsset("wheel_settings.js") or ""
+            local settings = self.mode == "settings" and readAsset("game_keys.js") .. readAsset("wheel_settings.js") or ""
             local data = self:_model()
             local html = readAsset("wheel.html")
                 :gsub('<html lang="en">', '<html lang="' .. Locale.language .. '">')

@@ -128,6 +128,42 @@ class WheelDragPreviewTests(unittest.TestCase):
             assert(not hud:_hudGeometry(geometry) and not hud.boardRadius)
         """)
 
+    def test_cancel_and_escape_leave_the_editor_from_any_focus(self):
+        def click_cancel(page):
+            page.locator(".ck-transaction button").nth(1).click()
+        def escape_after_empty_click(page):
+            page.mouse.click(4, 400)
+            self.assertTrue(page.evaluate("document.activeElement === document.body"))
+            page.keyboard.press("Escape")
+        def cancel_after_editing(page):
+            name = page.get_by_role("textbox", name="Название набора")
+            name.fill("")
+            name.press_sequentially("a b")
+            self.assertEqual(name.input_value(), "a b")
+            name.press("Enter")
+            page.mouse.click(4, 400)
+            page.locator("[data-size='12']").press("Space")
+            self.pump(page)
+            self.assertEqual(self.lua.globals().view.draft.size, 12)
+            click_cancel(page)
+        for leave in (click_cancel, escape_after_empty_click, cancel_after_editing):
+            for width, height in ((932, 780), (1824, 994), (700, 586)):
+                with self.subTest(leave=leave.__name__, width=width):
+                    self.lua.globals().openSettings(8)
+                    page = self.browser.new_page(viewport={"width": width, "height": height})
+                    try:
+                        page.set_content(self.lua.globals().view.browser.html)
+                        self.pump(page)
+                        page.evaluate("""() => { window.leaked = []; for (const type of ["keydown","keyup"])
+                            addEventListener(type,e => { if (!e.defaultPrevented && [" ","Enter","Escape"].includes(e.key)) leaked.push(e.key); }); }""")
+                        leave(page)
+                        self.assertEqual(page.evaluate("leaked"), [])
+                        self.pump(page)
+                        self.assertTrue(self.lua.globals().closed)
+                        self.assertEqual(self.lua.globals().saves, 0)
+                    finally:
+                        page.close()
+
     def test_preview_is_reversible_and_only_ok_persists_the_transfer(self):
         for size, width, height in ((4, 699, 585), (8, 932, 780), (12, 1165, 975)):
             with self.subTest(size=size):

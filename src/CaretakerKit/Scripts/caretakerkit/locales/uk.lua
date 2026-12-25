@@ -233,6 +233,7 @@ return {
     ["Reset section"] = "Скинути розділ",
     ["Restore defaults in this section"] = "Відновити за замовчуванням у цьому розділі",
     ["Open mod settings"] = "Відкрити налаштування модів",
+    ["Loading…"] = "Завантаження…",
     ["Loading mod settings…"] = "Завантаження налаштувань модів…",
     ["Stop"] = "Зупинити",
     ["Could not open mod settings. Close this window and try again."] = "Не вдалося відкрити налаштування модів. Закрийте це вікно й спробуйте ще раз.",
