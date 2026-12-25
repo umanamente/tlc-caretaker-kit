@@ -21,7 +21,7 @@ Players own the sets, pages, positions and colors in `wheel.ck`. An unavailable 
 
 The wheel editor and HUD share `UI/wheel.html`. The player build also uses the settings template, stylesheet and shortcut capture code in `tools/prototypes/mod-settings/`. Check changes to those files in both the browser prototype and the packaged interface.
 
-The game's browser returns keys that the page leaves unhandled to the game, where Enter can press a button in the menu behind the window. `UI/game_keys.js` claims Enter in both settings pages and performs its usual effect on buttons and multiline text. A new control that reacts to Enter in its own `keydown` handler must call `preventDefault()`.
+The game's browser returns keys that the page leaves unhandled to the game, where Enter, Space or Escape can act on the menu behind the window. `UI/game_keys.js` claims such keys in both settings pages and performs their usual effect on buttons, checkboxes, text and dialogs. Letters typed into text fields and lists still pass, because the browser receives the character as a separate event. A new control that reacts to a key in its own `keydown` handler must call `preventDefault()`, and must let other keys reach the window.
 
 ## Building
 
@@ -45,7 +45,7 @@ Run the full suite and all three builds from the checkout. For a focused pass on
 
 ## In-game checks
 
-From the title menu, open **Mod Settings** and press Enter in a number field, a text field, the mod search and a set name in the wheel editor. The game must stay in the menu. Press Enter on a focused button and check that it acts once.
+From the title menu, open **Mod Settings** and press Enter and Space in a number field, a text field, the mod search and a set name in the wheel editor. The game must stay in the menu, and Space must appear in the text. Press both keys on a focused button and check that it acts once. In the wheel editor, click an empty area and press Escape. The editor must close and the game must stay in the menu.
 
 For the [restart field example](../developers/settings-api.md#settings-that-need-a-game-restart), save one change from the pause menu. Check the count above **Mod Settings** and open the same list from the amber strip. Navigate to the field, return to the title menu, and verify the notice remains. Try restoring and cancelling, then restore and confirm with **OK**. Verify focus returns to the menu and the notice disappears. Save a new change and restart the game to check the new startup value.
 

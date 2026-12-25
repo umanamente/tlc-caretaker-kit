@@ -33,6 +33,7 @@ class PreferencesBrowserTest(unittest.TestCase):
         locale.language = language
         page.add_script_tag(content=locale.browserScript() + self.package[prefix + "localization.js"].decode())
         page.evaluate("categories => { window.ckModCategories = categories }", json.loads(self.package[prefix + "mod_categories.json"]))
+        page.add_script_tag(content=self.package[prefix + "game_keys.js"].decode())
         page.add_script_tag(content=self.package[prefix + "shortcut.js"].decode())
         page.add_script_tag(content=self.package[prefix + "mod_list.js"].decode())
         page.add_script_tag(content=self.package[prefix + "mods.js"].decode())
@@ -411,39 +412,94 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(page.locator(".field-reading output").inner_text(), "275")
         self.assertAlmostEqual(float(slider.input_value()), 0.5)
 
-    def test_enter_stays_in_the_page_and_keeps_its_usual_effect(self):
+    LEAKS = """() => {
+        window.leaked = [];
+        // An event that is still unhandled here goes back to the game.
+        for (const type of ["keydown","keyup"]) addEventListener(type,event => {
+            if (!event.defaultPrevented) leaked.push(type + " " + event.key);
+        });
+    }"""
+
+    def test_menu_keys_stay_in_the_page_and_keep_their_usual_effect(self):
         page = self.open_page("en")
-        page.add_script_tag(content=self.package["Mods/CaretakerKit/UI/game_keys.js"].decode())
         def field(id, **spec):
             return dict(id="demo/a/" + id, label=id, type="string", value="x", defaultValue="x") | spec
         fields = [field("Text"), field("Count", type="number", value=5, defaultValue=5),
-                  field("Slider", type="number", widget="slider", value=5, defaultValue=5, min=0, max=10, editable=True),
-                  field("Notes", widget="textarea"), field("Switch", type="boolean", value=False, defaultValue=False)]
+                  field("Slider", type="number", widget="slider", value=10, defaultValue=5, min=0, max=10, editable=True),
+                  field("Notes", widget="textarea"), field("Switch", type="boolean", value=False, defaultValue=False),
+                  field("Choice", options=[dict(id="x", label="X"), dict(id="y", label="Y")])]
         group = dict(id="demo/a", mod="demo", label="Demo", status="ready", version="1.2.3", fields=fields)
-        page.evaluate("""g => {
-            ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]});
-            window.leaked = [];
-            // An event that is still unhandled here goes back to the game.
-            for (const type of ["keydown","keyup"]) addEventListener(type,event => { if (!event.defaultPrevented) leaked.push(type); });
-        }""", group)
-        controls = [page.get_by_role("textbox", name="Text"), page.get_by_role("spinbutton", name="Count"),
-                    page.get_by_role("spinbutton", name="Slider"), page.get_by_role("slider", name="Slider"),
-                    page.get_by_role("switch", name="Switch"), page.locator(".list-search input"),
-                    page.get_by_role("textbox", name="Notes")]
-        for control in controls:
-            control.press("Enter")
+        page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+        page.evaluate(self.LEAKS)
+        text, count = page.get_by_role("textbox", name="Text"), page.get_by_role("spinbutton", name="Count")
+        slider, notes = page.get_by_role("slider", name="Slider"), page.get_by_role("textbox", name="Notes")
+        switch, search = page.get_by_role("switch", name="Switch"), page.locator(".list-search input")
+        choice = page.get_by_role("combobox", name="Choice")
+        for control in (text, count, page.get_by_role("spinbutton", name="Slider"), slider, notes, switch, search, choice):
+            for key in ("Enter", "Space", "F1", "Shift"):
+                control.press(key)
+                page.keyboard.press("Escape") if control is choice else None
         self.assertEqual(page.evaluate("leaked"), [])
-        self.assertEqual(page.title(), "CKM|ready")
-        notes = controls[-1]
-        notes.press("End")
-        notes.press_sequentially("y")
-        self.assertEqual(sorted(notes.input_value()), ["\n", "x", "y"])
-        page.evaluate("leaked.length = 0")
-        page.locator("#apply").press("Enter")
+        self.assertEqual(count.input_value(), "5")
+        self.assertEqual(sorted(notes.input_value()), ["\n", " ", "x"])
+        self.assertTrue(switch.is_checked())
+        slider.press("ArrowRight")  # Already at the end, so the browser would not use the key.
         self.assertEqual(page.evaluate("leaked"), [])
-        self.assertEqual(page.title().split("|")[1:3], ["1", "apply"])
+        for control, expected in ((text, "ab cd"), (search, "ab cd")):
+            control.fill("")
+            control.press_sequentially("ab cd")
+            self.assertEqual(control.input_value(), expected)
+        self.assertNotIn("keydown  ", page.evaluate("leaked"))
 
-    def test_both_settings_pages_claim_enter(self):
+    def test_buttons_act_once_and_escape_closes_the_window(self):
+        for key in ("Enter", "Space"):
+            with self.subTest(key=key):
+                page = self.open_page("en")
+                group = dict(id="demo/a", mod="demo", label="Demo", status="ready", version="1.2.3", fields=[
+                    dict(id="demo/a/on", label="On", type="boolean", value=False, defaultValue=False)])
+                page.evaluate("g => ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]})", group)
+                page.evaluate(self.LEAKS)
+                page.get_by_role("switch", name="On").press("Space")
+                page.locator("#apply").press(key)
+                self.assertEqual(page.title().split("|")[1:3], ["1", "apply"])
+                self.assertEqual(page.evaluate("leaked"), [])
+        page = self.open_page("en")
+        page.evaluate("ckModsUpdate({actions:[],preferences:[]})")
+        page.evaluate(self.LEAKS)
+        page.evaluate("document.activeElement.blur()")
+        for key in ("Space", "Enter", "ArrowUp", "ArrowLeft", "e", "Backspace"):
+            page.keyboard.press(key)
+        self.assertEqual(page.title(), "CKM|ready")
+        page.keyboard.press("Escape")
+        self.assertEqual(page.title().split("|")[2], "close")
+        self.assertEqual(page.evaluate("leaked"), [])
+
+    def test_escape_closes_only_the_open_dialog(self):
+        page = self.open_page("en")
+        page.evaluate("ckModsUpdate({actions:[],preferences:[]})")
+        page.evaluate(self.LEAKS)
+        page.evaluate("document.body.append(Object.assign(document.createElement('dialog'),{id:'extra'})); extra.showModal()")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.evaluate("extra.open"))
+        self.assertEqual((page.title(), page.evaluate("leaked")), ("CKM|ready", []))
+
+    def test_keys_still_scroll_the_page_while_there_is_room(self):
+        page = self.open_page("en")
+        page.evaluate("ckModsUpdate({actions:[],preferences:[]})")
+        page.evaluate("""() => {
+            const box = document.createElement("div"); box.id = "box"; box.tabIndex = 0;
+            box.style.cssText = "height:100px;overflow:auto"; box.innerHTML = "<div style='height:1000px'></div>";
+            document.body.append(box); box.focus();
+        }""")
+        page.evaluate(self.LEAKS)
+        page.keyboard.press("End")
+        page.wait_for_function("box.scrollTop >= 899")
+        page.evaluate("leaked.length = 0")
+        page.keyboard.press("End")
+        page.keyboard.press("ArrowDown")
+        self.assertEqual(page.evaluate("leaked"), [])
+
+    def test_both_settings_pages_claim_game_keys(self):
         scripts = "Mods/CaretakerKit/Scripts/caretakerkit/"
         for name in ("mod_settings.lua", "wheel_view.lua"):
             self.assertIn('"game_keys.js"', self.package[scripts + name].decode())

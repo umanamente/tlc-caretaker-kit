@@ -221,7 +221,7 @@ class ModListBrowserTest(unittest.TestCase):
             page.add_style_tag(content=file(name))
         page.evaluate("([categories, icons]) => { ckModCategories = categories; ckModIcons = icons }",
                       [CATALOG, json.loads(file("mod_icons.json"))])
-        for name in ("localization.js", "shortcut.js", "mod_list.js", "mods.js"):
+        for name in ("localization.js", "game_keys.js", "shortcut.js", "mod_list.js", "mods.js"):
             page.add_script_tag(content=file(name))
         page.evaluate(self.HOST)
         self.model = dict(actions=[], preferences=[group(id) for id in mods], visibility={},
