@@ -203,6 +203,7 @@ class TitleMenuTests(unittest.TestCase):
             function click(button)
                 onClick({get=function() return button end})
                 tick()
+                menu:pump() -- The browser starts one pass after the entry shows its loading state.
             end
             function stockScreen(kind, nativeVisibility)
                 local screen = widget(kind)
@@ -546,6 +547,57 @@ class TitleMenuTests(unittest.TestCase):
             assert(view.ready and not view.overlay and not overlay:GetParent() and focused==browser)
             click(stop)
             assert(state.modsView==view and #state.buttons==0)
+        """)
+
+    def test_entry_shows_loading_and_ignores_repeated_clicks_until_ready(self):
+        self.lua.execute("""
+            local clock=10
+            os.clock=function() return clock end
+            local kinds={'BP_VoyageMainMenu_C','BP_VoyageInGameMenu_C','BP_VoyageModsMenu_C'}
+            for index,kind in ipairs(kinds) do
+                language='ru'
+                local screen=stockScreen(kind,index==3 and 0 or 2)
+                tick()
+                local state=menu.screens[screen:GetAddress()]
+                local entry,label,gear=state.entry,state.entry.ButtonText,state.gear
+                assert((gear~=nil)==(index~=3))
+                local function press() onClick({get=function() return entry end}) end
+                -- Both clicks of a double click arrive in the same pass.
+                press(); press(); menu:pump()
+                local view=assert(state.modsView)
+                assert(state.panel and not view.browser and label.Text=='Загрузка…')
+                menu:pump()
+                local browser=assert(view.browser)
+                if gear then
+                    clock=clock+.25; menu:animate()
+                    assert(gear.RenderTransformAngle==45)
+                    clock=clock+2; menu:animate()
+                    assert(gear.RenderTransformAngle==45)
+                end
+                press(); tick()
+                assert(state.modsView==view and view.browser==browser)
+                language='en'; tick()
+                assert(label.Text=='Loading…' and entry.Text=='Mod Settings')
+                browser.title='CKM:browser'; tick()
+                press(); browser.title='CKM|ready'; tick()
+                assert(state.modsView==view and view.ready and label.Text=='Mod Settings')
+                if gear then
+                    clock=clock+.1; menu:animate()
+                    assert(gear.RenderTransformAngle==0)
+                end
+                closeBrowser(state)
+                assert(not state.panel and focused==entry.Button)
+                -- Stopping or failing also restores the entry.
+                click(entry); tick(); tick(); tick()
+                assert(label.Text=='Loading…')
+                click(state.buttons[1].widget)
+                assert(not state.panel and label.Text=='Mod Settings')
+                click(entry)
+                state.modsView.browser.title='CKM:error'; tick()
+                assert(state.modsView.failed and label.Text=='Mod Settings' and not state.loadingSince)
+                click(entry)
+                assert(not state.panel)
+            end
         """)
 
     def test_stop_discards_an_inflight_browser_and_allows_a_clean_retry(self):

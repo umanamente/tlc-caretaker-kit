@@ -86,6 +86,7 @@ local function inputFrame()
         menu:sampleShortcut()
         wheel:pump()
         HostShortcuts.sample(service, menu, wheel.observedPC, wheel.game)
+        menu:animate()
     end)
     if not ran then
         wheel:reset()

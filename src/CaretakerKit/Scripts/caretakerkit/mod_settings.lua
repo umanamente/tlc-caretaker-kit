@@ -305,7 +305,14 @@ local function browserTitle(browser)
 end
 
 function Settings:waitForPage(menu, state)
-    if not self.browser then self:startBrowser(menu, state) end
+    if not self.browser then
+        -- Creating the browser can stall the game thread. Let the menu draw its loading state first.
+        if not self.announced then
+            self.announced = true
+            return
+        end
+        self:startBrowser(menu, state)
+    end
     assert(self.browser:IsValid(), "Mod settings browser was destroyed while loading")
     local title = browserTitle(self.browser)
     if title == BOOT_TITLE and not self.submitted then

@@ -82,6 +82,7 @@ function Menu:_button(state, list, title, callback)
     return widget
 end
 
+local GEAR_SPEED = 180 -- Degrees per second.
 local settingsFace = { R = .028, G = .054, B = .064, A = 1 }
 local settingsText = { R = .93, G = .95, B = .91, A = 1 }
 local settingsAccent = { R = 1, G = .70, B = .31, A = 1 }
@@ -124,6 +125,7 @@ function Menu:_styleSettingsEntry(state)
     icon:SetHeightOverride(32)
     icon:SetContent(gear)
     gear.Slot:SetPadding(padding(0, 0))
+    state.gear = gear
 
     local row = self:_object(state, "HorizontalBox")
     row:SetVisibility(3)
@@ -141,6 +143,40 @@ function Menu:_styleSettingsEntry(state)
     row.Slot:SetPadding(padding(16, 6))
     row.Slot:SetHorizontalAlignment(2)
     row.Slot:SetVerticalAlignment(2)
+end
+
+-- The settings page is transparent until it is ready, so the entry reports progress.
+local function settingsLoading(state)
+    local view = state.modsView
+    return view ~= nil and not view.ready and not view.failed
+end
+
+function Menu:_syncEntry(state)
+    local loading = settingsLoading(state)
+    local caption = settingsLabel()
+    if state.settingsCaption ~= caption then
+        state.settingsCaption, state.entry.Text = caption, caption
+    end
+    local shown = loading and Locale.text("Loading…") or caption
+    if state.shownCaption ~= shown then
+        state.shownCaption = shown
+        state.entry.ButtonText:SetText(FText(shown))
+    end
+    if loading then
+        state.loadingSince = state.loadingSince or os.clock()
+    elseif state.loadingSince then
+        state.loadingSince = nil
+        if valid(state.gear) then state.gear:SetRenderTransformAngle(0) end
+    end
+end
+
+-- Runs every frame when frame callbacks are available, otherwise with the regular pass.
+function Menu:animate()
+    for _, state in pairs(self.screens) do
+        if state.loadingSince and valid(state.gear) then
+            state.gear:SetRenderTransformAngle((os.clock() - state.loadingSince) * GEAR_SPEED % 360)
+        end
+    end
 end
 
 -- Share the native entry's canvas (including the pause menu viewport host).
@@ -460,13 +496,15 @@ function Menu:_entry(screen, spec)
     self.screens[screen:GetAddress()] = state
     local caption = settingsLabel()
     local entry = self:_button(state, state.entries, caption, function()
+        -- A repeated click must not cancel a window the player cannot see yet.
+        if settingsLoading(state) then return end
         if valid(state.panel) then self:_close(state, true) else self:_open(state) end
     end)
     state.entry = entry
     if spec.name ~= "catalog" then
         self:_styleSettingsEntry(state)
     end
-    state.settingsCaption = caption
+    state.settingsCaption, state.shownCaption = caption, caption
     Entry.place(self.library, state, entry)
     self.log("attached " .. caption .. " to " .. spec.name)
 end
@@ -485,12 +523,6 @@ function Menu:_scan()
         if not valid(screen) or not valid(state.entry) or not valid(state.entry:GetParent())
             or (state.name == "title" and visible(screen.ModsBtn)) then
             self:_drop(address, state)
-        elseif state.settingsCaption and visible(screen) then
-            local caption = settingsLabel()
-            if state.settingsCaption ~= caption then
-                state.settingsCaption, state.entry.Text = caption, caption
-                state.entry.ButtonText:SetText(FText(caption))
-            end
         end
     end
     for _, spec in ipairs(Entry.screens) do
@@ -532,7 +564,10 @@ function Menu:_updateShortcuts(state)
 end
 
 function Menu:pump()
-    if not self.hasInputFrame then self:sampleShortcut() end
+    if not self.hasInputFrame then
+        self:sampleShortcut()
+        self:animate()
+    end
     local now = os.time()
     if self.lastScan ~= now then
         Locale.refresh(Entry)
@@ -593,6 +628,7 @@ function Menu:pump()
                 state.modsView:pump(self, state)
             end
         end
+        if open and state.settingsCaption and valid(state.entry) then self:_syncEntry(state) end
     end
     self:resume()
 end

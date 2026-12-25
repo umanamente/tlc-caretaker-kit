@@ -19,7 +19,7 @@ Switches show your selection immediately. **Changed** marks draft edits. **OK** 
 
 Mods that supply translations can offer their own language picker. Choosing a language previews the translated form while preserving your other edits. From the pause menu, choosing a gameplay action resumes play and opens the mod’s window. When there are pending edits, choose whether to apply or discard them, or stay in settings.
 
-If **Mod Settings** takes a few seconds to open, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
+While **Mod Settings** opens, its button shows **Loading…** and the gear turns. Clicking the button again has no effect until the window is ready. If this takes a few seconds, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
 
 ## Organize the mod list
 

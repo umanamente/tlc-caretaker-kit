@@ -158,6 +158,7 @@ class ModIconBrowserTest(ModIconFixture, unittest.TestCase):
                 require("caretakerkit.locale").language = language
                 View.open(menu,screen,canvas)
                 browser.title="CKM:browser"
+                screen.modsView:pump(menu,screen) -- The first pass only lets the menu show progress.
                 screen.modsView:pump(menu,screen)
                 startupUrl=browser.InitialURL
                 screen.modsView:pump(menu,screen)
