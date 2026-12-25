@@ -4,6 +4,13 @@ The Kit host adds shared mod settings, shortcuts and quick actions. SDK **1.2.0*
 
 Download `CaretakerKit-SDK-*.zip` under **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). Every host release includes the current SDK, including releases that only update the player interface.
 
+## How it fits together
+
+- **The SDK client** is one Lua file that you copy into your mod. Your mod talks only to this file.
+- **The Kit host** is a separate mod that the player may or may not install. It draws the shared Mod Settings screen, the shortcut editor and the quick-action wheel.
+- **You declare things once.** You register an action, give it a default shortcut and describe your settings. Without the host, the shortcut and your settings still work. With the host, the same declarations appear in its menus.
+- **Capabilities** tell you what the installed host can do. Each newer feature has a name, and your mod asks for it before relying on it. Older hosts simply show less.
+
 ## Guides
 
 | I want to… | Start here |
@@ -12,7 +19,7 @@ Download `CaretakerKit-SDK-*.zip` under **Assets** in the [latest GitHub Release
 | Copy a finished mod, edit an INI or reuse a storage adapter | [Example files and expected results](examples.md) |
 | Connect an existing shortcut, window and settings store | [Migration guide](migration.md) |
 | Look up a method, feature or return value | [API index](api.md), then the one article for that call |
-| Give an AI agent an integration task | [Consumer workflow and ready-to-use prompt](ai-integration.md) |
+| Give an AI agent an integration task | [Agent workflow and ready-to-use prompt](ai-integration.md). It is written for agents and sends them to one small article per call. |
 | Diagnose a missing action or failed write | [Troubleshooting](troubleshooting.md) |
 
 [SDK distribution and license instructions](../../sdk/README.md)

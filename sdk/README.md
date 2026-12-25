@@ -86,6 +86,8 @@ refreshDisplay()
 
 Use `showRange` when drawing your display. Calling `refreshDisplay()` initializes it at startup, and the subscription updates it on subsequent changes. To write through the same storage from your mod, call `display:set("showRange", false)`.
 
+A field can declare `tags = {"debug"}` or `tags = {"cheat"}` so players can hide it with the global filters. Add `alwaysVisible = true` to keep it visible when the player turns those filters off. [Field options](../docs/developers/api/settings-field-options.md)
+
 ### Use an existing INI file
 
 To keep the same INI editable in standalone play and in the Kit menu, prepare a user copy at startup. In this example `modRoot` is your installed mod directory. Ship `config.default.ini` in the archive and pass the returned path to your gameplay reader and settings adapter. You can call `prepareUserFile` before `connect`.
@@ -117,5 +119,3 @@ The mapping key `showRange` matches the schema field ID. It reads and writes `Sh
 3. For connection diagnostics, inspect `mod:status()` or open **Mod Settings → Caretaker Kit → Compatibility**. Use `client.CLIENT_VERSION` to identify the embedded SDK. Use `mod:supports(namespace, major, feature)` or `mod:whenAvailable(...)` to check whether the running host offers a feature.
 
 The full guide covers action contexts, icon and image formats, custom storage, asynchronous writes, and profile or world settings. [API index](../docs/developers/api.md) · [Developer guides](../docs/developers/README.md)
-
-A field can set `alwaysVisible = true` alongside `tags`. Its icons remain visible when the player turns off those filters.

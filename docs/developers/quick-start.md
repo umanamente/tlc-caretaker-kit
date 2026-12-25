@@ -1,6 +1,6 @@
 # Run your first Caretaker Kit mod
 
-Start with **Demo Beta**. Its one action writes a numbered line to the UE4SS log, so you can see exactly who invoked it. The reference environment is The Last Caretaker Steam Update 7, build `27024100`, with UE4SS `527a483b`. Install a compatible UE4SS loader first.
+Start with **Demo Beta**. Its one action writes a numbered line to the UE4SS log, so you can see exactly who invoked it. The reference environment is The Last Caretaker Steam Update 8, build `27464364`, with UE4SS `527a483b`. Install a compatible UE4SS loader first.
 
 ## Install the smallest example
 
