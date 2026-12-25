@@ -411,6 +411,43 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(page.locator(".field-reading output").inner_text(), "275")
         self.assertAlmostEqual(float(slider.input_value()), 0.5)
 
+    def test_enter_stays_in_the_page_and_keeps_its_usual_effect(self):
+        page = self.open_page("en")
+        page.add_script_tag(content=self.package["Mods/CaretakerKit/UI/game_keys.js"].decode())
+        def field(id, **spec):
+            return dict(id="demo/a/" + id, label=id, type="string", value="x", defaultValue="x") | spec
+        fields = [field("Text"), field("Count", type="number", value=5, defaultValue=5),
+                  field("Slider", type="number", widget="slider", value=5, defaultValue=5, min=0, max=10, editable=True),
+                  field("Notes", widget="textarea"), field("Switch", type="boolean", value=False, defaultValue=False)]
+        group = dict(id="demo/a", mod="demo", label="Demo", status="ready", version="1.2.3", fields=fields)
+        page.evaluate("""g => {
+            ckModsUpdate({initialMod:g.mod,actions:[],preferences:[g]});
+            window.leaked = [];
+            // An event that is still unhandled here goes back to the game.
+            for (const type of ["keydown","keyup"]) addEventListener(type,event => { if (!event.defaultPrevented) leaked.push(type); });
+        }""", group)
+        controls = [page.get_by_role("textbox", name="Text"), page.get_by_role("spinbutton", name="Count"),
+                    page.get_by_role("spinbutton", name="Slider"), page.get_by_role("slider", name="Slider"),
+                    page.get_by_role("switch", name="Switch"), page.locator(".list-search input"),
+                    page.get_by_role("textbox", name="Notes")]
+        for control in controls:
+            control.press("Enter")
+        self.assertEqual(page.evaluate("leaked"), [])
+        self.assertEqual(page.title(), "CKM|ready")
+        notes = controls[-1]
+        notes.press("End")
+        notes.press_sequentially("y")
+        self.assertEqual(sorted(notes.input_value()), ["\n", "x", "y"])
+        page.evaluate("leaked.length = 0")
+        page.locator("#apply").press("Enter")
+        self.assertEqual(page.evaluate("leaked"), [])
+        self.assertEqual(page.title().split("|")[1:3], ["1", "apply"])
+
+    def test_both_settings_pages_claim_enter(self):
+        scripts = "Mods/CaretakerKit/Scripts/caretakerkit/"
+        for name in ("mod_settings.lua", "wheel_view.lua"):
+            self.assertIn('"game_keys.js"', self.package[scripts + name].decode())
+
     def test_captions_of_named_stops_never_overlap(self):
         page = self.open_page("en")
         for name in ("mods.css", "game_input.css"):

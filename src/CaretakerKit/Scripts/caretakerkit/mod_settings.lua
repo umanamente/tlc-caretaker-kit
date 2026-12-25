@@ -74,6 +74,7 @@ local function html()
                 .. '<script>window.ckWheelPreview="data:image/' .. imageType .. ';base64,' .. asset(preview) .. '";</script>'
                 .. '<script>window.ckModIcons=' .. asset("mod_icons.json") .. ';</script>'
                 .. '<script>window.ckModCategories=' .. asset("mod_categories.json") .. ';</script>'
+                .. '<script>' .. asset("game_keys.js") .. '</script>'
                 .. '<script>' .. asset("shortcut.js") .. '</script>'
                 .. '<script>' .. asset("mod_list.js") .. '</script>'
                 .. '<script>' .. asset("mods.js") .. '</script></body>'

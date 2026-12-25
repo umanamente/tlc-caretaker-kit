@@ -21,6 +21,8 @@ Players own the sets, pages, positions and colors in `wheel.ck`. An unavailable 
 
 The wheel editor and HUD share `UI/wheel.html`. The player build also uses the settings template, stylesheet and shortcut capture code in `tools/prototypes/mod-settings/`. Check changes to those files in both the browser prototype and the packaged interface.
 
+The game's browser returns keys that the page leaves unhandled to the game, where Enter can press a button in the menu behind the window. `UI/game_keys.js` claims Enter in both settings pages and performs its usual effect on buttons and multiline text. A new control that reacts to Enter in its own `keydown` handler must call `preventDefault()`.
+
 ## Building
 
 Run `python tools/build.py --player` to produce the game-root ZIP in `dist/` and print its SHA-256. The instructions, license, host and SDK version metadata, and runtime files go under `Voyage/Binaries/Win64/ue4ss/Mods/CaretakerKit/`.
@@ -42,6 +44,8 @@ List released mods whose integration source is public in the [developer examples
 Run the full suite and all three builds from the checkout. For a focused pass on the SDK ZIP run `python -m unittest discover -s tests -p test_developer_examples.py -v`. Open `docs/developers/quick-start.md` in the extracted archive. Follow the Beta checks with and without Kit, then compare the Beacon Log INI fixtures and verify the restart behavior. Include the game, UE4SS, host and client versions when reporting a failure. Keep the public entry point, SDK/INI comments and examples in sync with the API. [Repository instructions](../../AGENTS.md)
 
 ## In-game checks
+
+From the title menu, open **Mod Settings** and press Enter in a number field, a text field, the mod search and a set name in the wheel editor. The game must stay in the menu. Press Enter on a focused button and check that it acts once.
 
 For the [restart field example](../developers/settings-api.md#settings-that-need-a-game-restart), save one change from the pause menu. Check the count above **Mod Settings** and open the same list from the amber strip. Navigate to the field, return to the title menu, and verify the notice remains. Try restoring and cancelling, then restore and confirm with **OK**. Verify focus returns to the menu and the notice disappears. Save a new change and restart the game to check the new startup value.
 
