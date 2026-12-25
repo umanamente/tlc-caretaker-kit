@@ -15,7 +15,7 @@ Open **Caretaker Kit → Other mods’ hotkeys** for a read-only list of shortcu
 
 The ⚒ icon marks this tab as a diagnostic tool. The tab is available with Debug on or off. Amber keys and the count indicate likely conflicts between actions that can receive the same shortcut. Each combination counts once. For example, two global F9 menu shortcuts warn on both rows. Escape to close a mod window, Enter to submit, and left click inside a window stay in the list. Choose **Show all matches** to see expected overlaps and possible matches with an explanation. Two raw Escape handlers may both fire if their windows are open. Open the tab or choose **Refresh** to check the current window state for supported mods. A mod with an unrecognized handler has an unknown context. Modified shortcuts are checked separately, and game action names and keys come from the player's current control profile.
 
-If **Mod Settings** takes a few seconds to open, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
+While **Mod Settings** opens, its button shows **Loading…** and the gear turns. Clicking the button again has no effect until the window is ready. If this takes a few seconds, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
 
 Select a mod in **Mod Settings**. Hover over a field’s information icon or click it to read the author’s help. The reset arrow appears beside a value that differs from its default. Hover over the arrow to see the default. **OK** applies edits and **Revert** discards the pending edits in all sections.
 

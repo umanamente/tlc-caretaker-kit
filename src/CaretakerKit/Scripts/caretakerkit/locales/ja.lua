@@ -233,6 +233,7 @@ return {
     ["Reset section"] = "このセクションをリセット",
     ["Restore defaults in this section"] = "このセクションの設定を既定値に戻す",
     ["Open mod settings"] = "Mod 設定を開く",
+    ["Loading…"] = "読み込み中…",
     ["Loading mod settings…"] = "Mod 設定を読み込み中…",
     ["Stop"] = "停止",
     ["Could not open mod settings. Close this window and try again."] = "Mod 設定を開けませんでした。この画面を閉じてもう一度お試しください。",

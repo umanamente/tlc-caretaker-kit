@@ -233,6 +233,7 @@ return {
     ["Reset section"] = "Palauta osio",
     ["Restore defaults in this section"] = "Palauta oletusarvot tässä osiossa",
     ["Open mod settings"] = "Avaa modin asetukset",
+    ["Loading…"] = "Ladataan…",
     ["Loading mod settings…"] = "Ladataan modin asetuksia…",
     ["Stop"] = "Pysäytä",
     ["Could not open mod settings. Close this window and try again."] = "Modin asetuksia ei voitu avata. Sulje tämä ikkuna ja yritä uudelleen.",

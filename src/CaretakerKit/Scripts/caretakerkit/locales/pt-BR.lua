@@ -233,6 +233,7 @@ return {
     ["Reset section"] = "Redefinir seção",
     ["Restore defaults in this section"] = "Restaurar padrões nesta seção",
     ["Open mod settings"] = "Abrir configurações do mod",
+    ["Loading…"] = "Carregando…",
     ["Loading mod settings…"] = "Carregando configurações do mod…",
     ["Stop"] = "Parar",
     ["Could not open mod settings. Close this window and try again."] = "Não foi possível abrir as configurações do mod. Feche esta janela e tente novamente.",
