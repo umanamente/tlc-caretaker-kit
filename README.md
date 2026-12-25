@@ -1,4 +1,4 @@
-# Caretaker Kit 1.5.0
+# Caretaker Kit 1.6.0
 
 <a href="https://www.nexusmods.com/thelastcaretaker/mods/491"><img src="https://www.google.com/s2/favicons?domain=www.nexusmods.com&amp;sz=32" width="18" height="18" alt=""> Nexus Mods</a>
 
@@ -8,7 +8,7 @@ Caretaker Kit is an optional framework for The Last Caretaker Lua mods. It gives
 
 ## For players
 
-Install UE4SS, then unpack `CaretakerKit-1.5.0-player.zip` into the game root. [Installation guide](docs/players/installation.md)
+Install UE4SS, then unpack `CaretakerKit-1.6.0-player.zip` into the game root. [Installation guide](docs/players/installation.md)
 
 | You can | How |
 |---|---|
@@ -24,7 +24,7 @@ Install UE4SS, then unpack `CaretakerKit-1.5.0-player.zip` into the game root. [
 
 You ship one private Lua file, the SDK client, inside your mod. Through it you declare your actions, shortcuts and settings once. With UE4SS alone the mod works as before. When the player also installs Kit, the same declarations appear in its menus.
 
-Download `CaretakerKit-SDK-1.2.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). It contains the Lua modules, three installable example mods and these guides for offline use. Every release includes the SDK.
+Download `CaretakerKit-SDK-1.3.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest). It contains the Lua modules, three installable example mods and these guides for offline use. Every release includes the SDK.
 
 | Step | Guide |
 |---|---|

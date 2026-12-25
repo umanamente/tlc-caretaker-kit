@@ -1,6 +1,6 @@
 # Integrate Caretaker Kit as a coding agent
 
-Use this guide to integrate Caretaker Kit SDK 1.2.0 into a UE4SS mod. Work in the mod's own repository.
+Use this guide to integrate Caretaker Kit SDK 1.3.0 into a UE4SS mod. Work in the mod's own repository.
 
 ## Read only what you need
 

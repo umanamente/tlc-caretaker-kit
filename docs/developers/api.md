@@ -1,6 +1,6 @@
 # Lua SDK API reference
 
-This index covers the author-facing API of SDK **1.2.0**. Every call has its own short article under `api/`. Find the call in the tables below and open only that article. Each article gives the signature, return values, failure reasons, limits, the negotiated capability and a working example.
+This index covers the author-facing API of SDK **1.3.0**. Every call has its own short article under `api/`. Find the call in the tables below and open only that article. Each article gives the signature, return values, failure reasons, limits, the negotiated capability and a working example.
 
 The SDK is a Lua module embedded privately in each consumer. An optional Kit host negotiates capabilities with it. In the examples, `client` is the required SDK module, `mod` is the handle from `client.connect`, `prefs` is a settings group handle and `L` is the localization object.
 

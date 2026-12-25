@@ -2,6 +2,17 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## 1.6.0
+
+- let range sliders use stops and typed values
+- arrange the guides by reader and shorten the agent guide
+- keep Enter in mod settings from reaching the game menu
+- show that Mod Settings is loading
+- keep Space, Escape and other menu keys inside Kit windows
+- Bundled SDK: updated to 1.3.0.
+- Targets The Last Caretaker Update 8 (Steam BuildID 27464364); UE4SS revision 527a483b.
+- Tested in game on The Last Caretaker Update 8 (Steam BuildID 27464364); UE4SS revision 527a483b; 2026-12-24.
+
 ## 1.5.0
 
 - synchronize Nexus changelogs for existing and future releases

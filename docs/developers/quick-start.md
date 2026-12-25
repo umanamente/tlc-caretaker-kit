@@ -7,7 +7,7 @@ The example is **Demo Beta**. It has one action, which writes a numbered line to
 ## Before you start
 
 - The Last Caretaker with a compatible UE4SS loader installed. The reference environment is Steam Update 8, build `27464364`, with UE4SS `527a483b`.
-- `CaretakerKit-SDK-1.2.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest), extracted to a working folder. From a source checkout, `python tools/build.py --sdk` creates the same archive in `dist/`.
+- `CaretakerKit-SDK-1.3.0.zip` from **Assets** in the [latest GitHub Release](https://github.com/umanamente/tlc-caretaker-kit/releases/latest), extracted to a working folder. From a source checkout, `python tools/build.py --sdk` creates the same archive in `dist/`.
 - A test installation of the game where Kit is not installed yet.
 
 ## Step 1. Run the mod without Kit

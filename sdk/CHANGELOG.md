@@ -2,6 +2,12 @@
 
 GitHub Actions generates SDK entries from commits. Each released SDK archive contains the changelog for its version.
 
+## 1.3.0
+
+- let range sliders use stops and typed values
+- split the API reference into one article per call
+- rewrite the quick start, migration and troubleshooting guides as plain steps
+
 ## 1.2.0
 
 - explain host-managed shortcuts for existing clients
