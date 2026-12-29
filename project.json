@@ -22,6 +22,13 @@
       "steamBuild": 27464364,
       "ue4ssCommit": "527a483b",
       "date": "2026-12-24"
+    },
+    {
+      "hostVersion": "1.7.0",
+      "gameVersion": "Update 8",
+      "steamBuild": 27464364,
+      "ue4ssCommit": "527a483b",
+      "date": "2026-12-28"
     }
   ],
   "historicalPreReleaseChecks": {
