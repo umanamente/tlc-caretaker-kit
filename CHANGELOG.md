@@ -2,6 +2,15 @@
 
 GitHub Actions generates entries from Conventional Commits on the default branch.
 
+## 1.7.0
+
+- support localized button labels for Mod Settings actions
+- add action hints, dynamic captions and confirmation across input routes
+- record the Update 8 gameplay check for 1.7.0
+- Bundled SDK: updated to 1.4.0.
+- Targets The Last Caretaker Update 8 (Steam BuildID 27464364); UE4SS revision 527a483b.
+- Tested in game on The Last Caretaker Update 8 (Steam BuildID 27464364); UE4SS revision 527a483b; 2026-12-28.
+
 ## 1.6.0
 
 - let range sliders use stops and typed values

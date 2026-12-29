@@ -2,6 +2,12 @@
 
 GitHub Actions generates SDK entries from commits. Each released SDK archive contains the changelog for its version.
 
+## 1.4.0
+
+- let players collapse the install button and see which mods use Kit
+- support localized button labels for Mod Settings actions
+- add action hints, dynamic captions and confirmation across input routes
+
 ## 1.3.0
 
 - let range sliders use stops and typed values
