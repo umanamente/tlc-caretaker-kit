@@ -125,3 +125,11 @@ Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settin
 To update, close the game and extract the new player ZIP over the previous installation. Your shortcuts and wheel layout are kept.
 
 To uninstall, close the game and remove the CaretakerKit folder from Mods. That folder stores shortcuts in `bindings.ck` and the wheel layout in `wheel.ck`. Keep copies of these two files if you want to restore those settings later.
+
+### Why does Install CaretakerKit appear after uninstalling?
+
+Other mods can include a small Kit client. If the game cannot find Kit, these clients share one **Install CaretakerKit** button. You can keep playing with standalone mods. There is no need to reinstall the game.
+
+The name below the button identifies the mod showing it. Select that row to see all active Kit mods. **+2** means two more mods are using Kit. Select the row again to close the list. Only **Install CaretakerKit** opens Nexus Mods.
+
+Choose **×** to hide the button and list. Choose **«** to bring them back. The client remembers your choice across menus and restarts in `%LOCALAPPDATA%/CaretakerKit/host/install-notice.json`. If Windows prevents saving, the choice lasts for this game session. If you see only the original button, check for updates to the mods that include the Kit client. One active mod with an updated client is enough.

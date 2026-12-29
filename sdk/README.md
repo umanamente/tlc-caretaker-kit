@@ -57,6 +57,8 @@ end
 
 The default shortcut works during gameplay with or without Kit. Register it once through the SDK so each press reaches the handler once. Kit calls the page callback once per compatible host session. For an existing mod, add `mod:disconnect()` to its current unload handler alongside its other cleanup.
 
+Without Kit, the shared install button lists **Beacon Log** using the `modName` above. Provide a name players will recognize. Select the name to inspect the participating mods, **×** to collapse the button or **«** to restore it. The newest active client handles these controls without any extra calls. Update your private client file to support this behavior even when the other mods use older versions.
+
 Suggest a category for the mod list in Mod Settings. Kit translates its built-in categories, and players can move the mod. [Built-in categories](../docs/developers/api/ui-setCategory.md)
 
 ```lua

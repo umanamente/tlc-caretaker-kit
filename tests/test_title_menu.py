@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lupa.lua54 import LuaRuntime
-from test_prototype import Engine, payload
+from test_prototype import ARCHIVED_HOST, CLIENT, Engine, payload
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "src/CaretakerKit/Scripts"
@@ -100,7 +100,8 @@ class TitleMenuTests(unittest.TestCase):
             end
             function Widget:HasUserFocus(owner) return owner == pc and focused == self end
             for _, key in ipairs({'Anchors','Alignment','Position','Size','ZOrder','Padding','BrushColor',
-                                  'Text','AutoWrapText','Font','ColorAndOpacity','BackgroundColor',
+                                  'Text','ToolTipText','TextOverflowPolicy','Clipping','AutoWrapText',
+                                  'Font','ColorAndOpacity','BackgroundColor',
                                   'WidthOverride','HeightOverride','HorizontalAlignment','VerticalAlignment',
                                   'RenderTransformAngle','Offsets','MinDesiredHeight','Justification'}) do
                 Widget['Set' .. key] = function(self, value) self[key] = value end
@@ -228,91 +229,347 @@ class TitleMenuTests(unittest.TestCase):
             end
         """)
 
-    def test_packaged_demos_share_notice_and_yield_to_late_host(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            _, files = payload()
-            for name, content in files.items():
-                if name.startswith(("Mods/CaretakerKitDemo", "Mods/CaretakerKit/")):
-                    target = root / name.replace("Mods/CaretakerKit/", "Staged/CaretakerKit/")
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(content)
-            self.lua.globals().testRoot = root.as_posix()
-            self.lua.execute("""
-                local shared = {}
-                function startMod(name, sdkPath)
-                    local env = setmetatable({ timers = {}, Key = { F6=117, F7=118 },
-                        ModifierKey = { CONTROL=1, SHIFT=2 }, RegisterKeyBind = function() end,
-                        package = setmetatable({ loadlib = function() return function() return true end end },
-                            { __index = package }), ModRef = {
-                        GetSharedVariable = function(_, key) return shared[key] end,
-                        SetSharedVariable = function(_, key, value) shared[key] = value end,
-                    } }, { __index = _G })
-                    env.LoopInGameThreadWithDelay = function(_, fn) table.insert(env.timers, fn); return #env.timers end
-                    env.LoopInGameThreadAfterFrames = env.LoopInGameThreadWithDelay
-                    local modPath = testRoot .. '/Mods/' .. name .. '/Scripts/'
-                    env.sdk = assert(loadfile(modPath .. sdkPath, 't', env))()
-                    env.require = function(module)
-                        if module:match('CaretakerKitClient$') then return env.sdk end
-                        return require(module)
-                    end
-                    assert(loadfile(modPath .. 'main.lua', 't', env))()
+    def notice_sandbox(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.lua.globals().testRoot = root.as_posix()
+        self.lua.globals().sdkSource = CLIENT
+        self.lua.globals().legacySource = (ARCHIVED_HOST / "CaretakerKitClient.lua").read_text("utf-8")
+        self.lua.execute("""
+            shared = {}
+            os.getenv = function(key) if key == 'LOCALAPPDATA' then return testRoot end end
+            function startMod(name, sdkPath, source, displayName)
+                local env = setmetatable({ timers = {}, Key = { F6=117, F7=118 },
+                    ModifierKey = { CONTROL=1, SHIFT=2 }, RegisterKeyBind = function() end,
+                    package = setmetatable({ loadlib = function() return function() return true end end },
+                        { __index = package }), ModRef = {
+                    GetSharedVariable = function(_, key) return shared[key] end,
+                    SetSharedVariable = function(_, key, value) shared[key] = value end,
+                } }, { __index = _G })
+                env.LoopInGameThreadWithDelay = function(_, fn) table.insert(env.timers, fn); return #env.timers end
+                env.LoopInGameThreadAfterFrames = env.LoopInGameThreadWithDelay
+                local modPath = testRoot .. '/Mods/' .. name .. '/Scripts/'
+                if source then
+                    env.sdk = assert(load(source, '@' .. modPath .. sdkPath, 't', env))()
+                    env.mod = assert(env.sdk.connect({modId=name, modName=displayName, modVersion='1.0.0'}))
                     return env
                 end
-                function step(...)
-                    advanceClock()
-                    for _, env in ipairs({...}) do
-                        for _, timer in ipairs(env.timers) do timer() end
-                    end
+                env.sdk = assert(loadfile(modPath .. sdkPath, 't', env))()
+                env.require = function(module)
+                    if module:match('CaretakerKitClient$') then return env.sdk end
+                    return require(module)
                 end
-                function countHooks()
-                    local count = 0
-                    for _ in pairs(hooks) do count = count + 1 end
-                    return count
+                assert(loadfile(modPath .. 'main.lua', 't', env))()
+                return env
+            end
+            function client(name, version, displayName)
+                local source = version == 'legacy' and legacySource or sdkSource
+                if version and version ~= 'legacy' then
+                    source = source:gsub('local CLIENT_VERSION = "[^"]+"', 'local CLIENT_VERSION = "' .. version .. '"', 1)
                 end
-                function dispatchClick(button)
-                    for _, hook in pairs(hooks) do hook({get=function() return button end}) end
+                return startMod(name, 'vendor/CaretakerKitClient.lua', source, displayName)
+            end
+            function step(...)
+                advanceClock()
+                for _, env in ipairs({...}) do
+                    for _, timer in ipairs(env.timers) do timer() end
                 end
-                local screen
-                screen, root = stockScreen('BP_VoyageMainMenu_C', 2)
-                alpha = startMod('CaretakerKitDemoAlpha', 'ck_demo_alpha/vendor/CaretakerKitClient.lua')
-                beta = startMod('CaretakerKitDemoBeta', 'ck_demo_beta/vendor/CaretakerKitClient.lua')
-                for _ = 1, 5 do step(alpha, beta); assert(#root.children == 1) end
-                step(alpha, beta)
-                assert(#root.children == 2 and countHooks() == 1)
-                local first = root.children[2]
-                assert(first.children[1].Text == 'Установить CaretakerKit')
-                local triangle = first.children[1].Button.children[1].children[1].children[1]
-                assert(#triangle.children == 5)
-                assert(triangle.children[1].RenderTransformAngle < 0 and triangle.children[2].RenderTransformAngle > 0)
-                assert(#first.children > 10)
-                for index = 2, #first.children do
-                    local dash = first.children[index]
-                    assert(dash.kind == 'Border' and dash.visibility == 3 and dash.Slot.ZOrder > first.children[1].Slot.ZOrder)
-                end
-                dispatchClick(first.children[1])
-                dispatchClick(first.children[1])
-                step(alpha, beta)
-                assert(#launches == 1 and launches[1] == 'https://www.nexusmods.com/thelastcaretaker/mods/491')
-                alpha.ModRef.OnUnload()
-                assert(root.children[2] == first)
-                -- UE4SS removes the old Lua hooks while uninstalling the mod.
-                for id in pairs(hooks) do hooks[id] = nil end
-                step(beta)
-                assert(#root.children == 2 and root.children[2] ~= first and countHooks() == 1)
-                assert(root.children[2].children[1].Text == 'Установить CaretakerKit')
-            """)
-            (root / "Staged/CaretakerKit").rename(root / "Mods/CaretakerKit")
-            self.lua.execute("""
-                local staleClick = root.children[2].children[1]
-                host = startMod('CaretakerKit', 'caretakerkit/CaretakerKitClient.lua')
-                step(host)
-                assert(#root.children == 2 and root.children[2].Text == 'Настройки модов')
-                dispatchClick(staleClick)
-                step(beta, host)
-                assert(#root.children == 2 and countHooks() == 1 and #launches == 1)
-                assert(root.children[2].Text == 'Настройки модов')
-            """)
+            end
+            function countHooks()
+                local count = 0
+                for _ in pairs(hooks) do count = count + 1 end
+                return count
+            end
+            function dispatchClick(button)
+                for _, hook in pairs(hooks) do hook({get=function() return button end}) end
+            end
+            local screen
+            screen, root = stockScreen('BP_VoyageMainMenu_C', 2)
+        """)
+        return root
+
+    def test_packaged_demos_share_notice_and_yield_to_late_host(self):
+        root = self.notice_sandbox()
+        _, files = payload()
+        for name, content in files.items():
+            if name.startswith(("Mods/CaretakerKitDemo", "Mods/CaretakerKit/")):
+                target = root / name.replace("Mods/CaretakerKit/", "Staged/CaretakerKit/")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+        self.lua.execute("""
+            alpha = startMod('CaretakerKitDemoAlpha', 'ck_demo_alpha/vendor/CaretakerKitClient.lua')
+            beta = startMod('CaretakerKitDemoBeta', 'ck_demo_beta/vendor/CaretakerKitClient.lua')
+            for _ = 1, 5 do step(alpha, beta); assert(#root.children == 1) end
+            step(alpha, beta)
+            assert(#root.children == 2 and countHooks() == 1)
+            local marker = root.children[2]
+            local first, toggle, summary, details = table.unpack(marker.children)
+            assert(summary.ButtonText.Text == 'Demo Alpha')
+            assert(summary.Button.children[1].children[2].Text == '+1' and details.visibility == 1)
+            dispatchClick(summary)
+            step(alpha, beta)
+            assert(details.visibility == 0 and #launches == 0)
+            local rows = details.children[1].children
+            assert(rows[2].Text == 'Demo Alpha' and rows[4].Text == 'Demo Beta')
+            assert(first.children[1].Text == 'Установить CaretakerKit')
+            local triangle = first.children[1].Button.children[1].children[1].children[1]
+            assert(#triangle.children == 5)
+            assert(triangle.children[1].RenderTransformAngle < 0 and triangle.children[2].RenderTransformAngle > 0)
+            assert(#first.children > 10)
+            for index = 2, #first.children do
+                local dash = first.children[index]
+                assert(dash.kind == 'Border' and dash.visibility == 3 and dash.Slot.ZOrder > first.children[1].Slot.ZOrder)
+            end
+            dispatchClick(first.children[1])
+            dispatchClick(first.children[1])
+            step(alpha, beta)
+            assert(#launches == 1 and launches[1] == 'https://www.nexusmods.com/thelastcaretaker/mods/491')
+            dispatchClick(toggle)
+            step(alpha, beta)
+            assert(first.visibility == 1 and #launches == 1)
+            alpha.ModRef.OnUnload()
+            assert(root.children[2] == marker)
+            -- UE4SS removes the old Lua hooks while uninstalling the mod.
+            for id in pairs(hooks) do hooks[id] = nil end
+            step(beta)
+            assert(#root.children == 2 and root.children[2] ~= marker and countHooks() == 1)
+            assert(root.children[2].children[1].visibility == 1)
+            assert(root.children[2].children[1].children[1].Text == 'Установить CaretakerKit')
+            assert(root.children[2].children[3].Text == 'Demo Beta')
+        """)
+        (root / "Staged/CaretakerKit").rename(root / "Mods/CaretakerKit")
+        self.lua.execute("""
+            local staleClick = root.children[2].children[1].children[1]
+            local staleToggle = root.children[2].children[2]
+            host = startMod('CaretakerKit', 'caretakerkit/CaretakerKitClient.lua')
+            step(host)
+            assert(#root.children == 2 and root.children[2].Text == 'Настройки модов')
+            dispatchClick(staleClick)
+            dispatchClick(staleToggle)
+            step(beta, host)
+            assert(#root.children == 2 and countHooks() == 1 and #launches == 1)
+            assert(root.children[2].Text == 'Настройки модов')
+        """)
+
+    def test_notice_toggle_keeps_its_position_and_remembers_the_windows_profile(self):
+        directory = self.notice_sandbox()
+        preference = directory / "CaretakerKit/host/install-notice.json"
+        self.lua.execute("""
+            a = client('alpha')
+            for _ = 1, 6 do step(a) end
+            marker = root.children[2]
+            body, toggle = table.unpack(marker.children)
+            install = body.children[1]
+            cross, arrows = table.unpack(toggle.Button.children[1].children)
+            assert(cross.visibility == 3 and arrows.visibility == 1)
+            assert(#cross.children == 2 and #arrows.children == 4)
+            assert(toggle.Button.ToolTipText == 'Свернуть кнопку установки')
+            assert(toggle.Slot.Size.X == 32 and toggle.Slot.Size.Y == 32)
+            assert(toggle.Slot.Anchors.Minimum.X == 1 and toggle.Slot.Alignment.X == 1)
+            assert(marker.Slot.Size.X == body.Slot.Size.X + 8 + toggle.Slot.Size.X)
+            assert(960 + marker.Slot.Position.X - marker.Slot.Size.X > 960/2 + 128)
+            install.Button:SetUserFocus(pc)
+        """)
+        self.assertFalse(preference.exists())
+        self.lua.execute("""
+            dispatchClick(toggle)
+            step(a)
+            assert(body.visibility == 1 and marker.Slot.Size.X == 32 and focused == toggle.Button)
+            assert(cross.visibility == 1 and arrows.visibility == 3 and #launches == 0)
+            language = 'en-US'
+            dispatchClick(install)
+            step(a)
+            assert(#launches == 0 and toggle.Button.ToolTipText == 'Show install button')
+            assert(install.ButtonText.Text == 'Install CaretakerKit')
+            IsInGameThread = function() return true end
+            a.mod:disconnect()
+            assert(#root.children == 1 and countHooks() == 0)
+        """)
+        self.assertEqual(json.loads(preference.read_text()), {"schemaVersion": 1, "collapsed": True})
+        self.lua.execute("""
+            shared = {} -- A new process has no shared preference or owner.
+            b = client('beta')
+            for _ = 1, 6 do step(b) end
+            local fresh = root.children[2]
+            local panel, restore = table.unpack(fresh.children)
+            assert(panel.visibility == 1 and fresh.Slot.Size.X == 32)
+            dispatchClick(restore)
+            step(b)
+            assert(fresh.Slot.Size.X == 318 and panel.visibility == 4 and #launches == 0)
+            assert(restore.Button.ToolTipText == 'Hide install button')
+            dispatchClick(panel.children[1])
+            step(b)
+            assert(#launches == 1)
+        """)
+        self.assertIs(json.loads(preference.read_text())["collapsed"], False)
+
+    def test_notice_replaces_a_legacy_button_and_returns_control_on_unload(self):
+        self.notice_sandbox()
+        self.lua.execute("""
+            old = client('legacy', 'legacy')
+            for _ = 1, 6 do step(old) end
+            local original = root.children[2]
+            assert(original.children[1].Text == 'Установить CaretakerKit')
+            dispatchClick(original.children[1])
+            local new = client('modern')
+            step(new, old)
+            local marker = root.children[2]
+            assert(not original:GetParent() and #root.children == 2 and countHooks() == 1)
+            assert(marker.children[2].Button and #launches == 0)
+            dispatchClick(marker.children[2])
+            for _ = 1, 8 do step(old, new) end
+            assert(root.children[2] == marker and marker.children[1].visibility == 1)
+            IsInGameThread = function() return true end
+            new.mod:disconnect()
+            step(old)
+            assert(#root.children == 2 and root.children[2].children[1].Text == 'Установить CaretakerKit')
+            local newer = client('modern2')
+            step(old, newer)
+            step(newer, old)
+            assert(#root.children == 2 and root.children[2].children[1].visibility == 1)
+            assert(countHooks() == 1 and #launches == 0)
+        """)
+
+    def test_notice_lists_live_peers_and_preserves_control_positions(self):
+        directory = self.notice_sandbox()
+        self.lua.execute("""
+            language = 'en'
+            local _, catalog = stockScreen('BP_VoyageModsMenu_C', 0)
+            local a = client('first', '1.9.0', 'Paint Manager')
+            local b = client('next', '1.10.0', 'Ship Net Automation')
+            local c = client('other', '1.8.0', 'Paint Manager')
+            local d = client('legacy.id', 'legacy')
+            for _ = 1, 8 do step(a, b, c, d) end
+            local marker = root.children[2]
+            local body, toggle, summary, details = table.unpack(marker.children)
+            local counter, arrow = summary.Button.children[1].children[2], summary.Button.children[1].children[3]
+            local function baseline()
+                return marker.Slot.Position.Y - marker.Slot.Size.Y + summary.Slot.Position.Y
+            end
+            local base = baseline()
+            assert(summary.Text == 'Ship Net Automation' and counter.Text == '+3')
+            assert(arrow.RenderTransformAngle == 0 and summary.ButtonText.TextOverflowPolicy == 1)
+            dispatchClick(summary)
+            step(b, a, c, d)
+            local scroll = details.children[1]
+            local rows = scroll.children
+            assert(details.visibility == 0 and scroll.kind == 'ScrollBox' and #launches == 0)
+            assert(arrow.RenderTransformAngle == 180 and baseline() == base)
+            assert(rows[1].Text == 'Button provided by' and rows[2].Text == 'Ship Net Automation')
+            assert(rows[3].Text == 'Also using Kit')
+            assert(rows[4].Text == 'legacy.id\\nPaint Manager (first)\\nPaint Manager (other)')
+            dispatchClick(catalog.children[2].children[3])
+            step(b, a, c, d)
+            local info = catalog.children[2].children[4]
+            assert(info.visibility == 0 and info.Slot.Position.Y > 78)
+            c.mod:disconnect()
+            language = 'ru'
+            for _ = 1, 6 do step(a, b) end -- legacy stops refreshing without disconnecting
+            assert(counter.Text == '+1' and rows[4].Text == 'Paint Manager')
+            assert(rows[1].Text == 'Источник кнопки' and rows[3].Text == 'Также используют Kit')
+            assert(details.visibility == 0 and baseline() == base)
+            a.mod:disconnect()
+            step(b)
+            assert(rows[3].visibility == 1 and rows[4].visibility == 1 and counter.Text == '')
+            dispatchClick(summary)
+            step(b)
+            assert(details.visibility == 1 and info.visibility == 0)
+            dispatchClick(toggle)
+            step(b)
+            assert(info.visibility == 1 and summary.visibility == 1 and marker.Slot.Size.Y == 32)
+            dispatchClick(summary)
+            step(b)
+            assert(details.visibility == 1 and #launches == 0)
+            dispatchClick(toggle)
+            step(b)
+            assert(summary.visibility == 0 and details.visibility == 1 and info.visibility == 1)
+            assert(baseline() == base and #launches == 0)
+        """)
+        self.assertIs(json.loads((directory / "CaretakerKit/host/install-notice.json").read_text())["collapsed"], False)
+
+    def test_notice_bounds_long_lists_and_ignores_stale_registrations(self):
+        self.notice_sandbox()
+        self.lua.execute("""
+            local a = client('winner', nil, string.rep('Ж', 80))
+            for _ = 1, 6 do step(a) end
+            local wire = a.sdk._wire
+            local ids = wire.read('roster')
+            for i = 1, 47 do
+                local id = 'mod.' .. i
+                ids[id] = tostring(i)
+                wire.write('client/' .. id, {owner=i, time=os.time(), modName='Mod ' .. i})
+            end
+            ids.mismatch = '17'
+            wire.write('client/mismatch', {owner=18, time=os.time(), modName='Ghost'})
+            wire.write('roster', ids)
+            step(a)
+            local _, _, summary, details = table.unpack(root.children[2].children)
+            dispatchClick(summary)
+            step(a)
+            assert(summary.Button.children[1].children[2].Text == '+47')
+            assert(details.Slot.Size.Y == 210 and #launches == 0)
+            local rows = details.children[1].children
+            assert(rows[2].Text == string.rep('Ж', 80) and rows[2].AutoWrapText)
+            assert(not rows[4].Text:find('Ghost') and rows[4].Text:find('Mod 47'))
+        """)
+
+    def test_notice_highest_numeric_sdk_version_wins_ties_and_timeouts(self):
+        self.notice_sandbox()
+        self.lua.execute("""
+            local function owner() return latest.sdk._wire.read('missing-host-owner') end
+            local earlier = client('earlier', '1.9.99')
+            for _ = 1, 6 do step(earlier) end
+            latest = client('latest', '1.10.2')
+            step(latest, earlier)
+            local winner = owner().owner
+            assert(owner().clientVersion == '1.10.2')
+            local original = root.children[2]
+            local equal = client('equal', '1.10.2')
+            local lesser = client('lesser', '1.10.1')
+            local legacy = client('legacy', 'legacy')
+            for _ = 1, 8 do step(legacy, lesser, equal, earlier, latest) end
+            assert(owner().owner == winner and root.children[2] == original and countHooks() == 1)
+            local patch = client('patch', '1.10.12')
+            step(patch, latest, lesser)
+            assert(owner().clientVersion == '1.10.12')
+            local major = client('major', '2.0.0')
+            step(earlier, major, patch)
+            assert(owner().clientVersion == '2.0.0')
+            for _ = 1, 5 do step(patch) end
+            assert(owner().clientVersion == '2.0.0')
+            step(patch)
+            assert(owner().clientVersion == '1.10.12' and #root.children == 2)
+            step(major, patch)
+            assert(owner().clientVersion == '2.0.0' and countHooks() == 1 and #root.children == 2)
+        """)
+
+    def test_notice_shares_session_choice_between_menus_when_storage_is_unavailable(self):
+        directory = self.notice_sandbox()
+        self.lua.execute("""
+            os.getenv = function() return nil end
+            local pause = stockScreen('BP_VoyageInGameMenu_C', 2)
+            local _, catalog = stockScreen('BP_VoyageModsMenu_C', 2)
+            local a, b = client('alpha'), client('beta')
+            for _ = 1, 6 do step(a, b) end
+            local overlay = FindFirstOf('BP_VoyageIngameEmpty_C')
+            local pauseMarker = overlay.WidgetTree.RootWidget.children[1]
+            local catalogMarker = catalog.children[2]
+            assert(overlay:IsInViewport() and catalogMarker.Slot.Size.X == 280)
+            dispatchClick(pauseMarker.children[2])
+            step(a, b)
+            assert(catalogMarker.children[1].visibility == 1 and root.children[2].children[1].visibility == 1)
+            paused = false
+            dispatchClick(pauseMarker.children[2])
+            step(a, b)
+            assert(not overlay:IsInViewport() and catalogMarker.children[1].visibility == 1)
+            IsInGameThread = function() return true end
+            a.mod:disconnect()
+            step(b)
+            assert(root.children[2].children[1].visibility == 1)
+            dispatchClick(catalog.children[2].children[2])
+            step(b)
+            assert(root.children[2].children[1].visibility == 4 and #launches == 0)
+        """)
+        self.assertFalse((directory / "CaretakerKit").exists())
 
     def test_compatibility_report_follows_saved_debug_visibility(self):
         engine = Engine()

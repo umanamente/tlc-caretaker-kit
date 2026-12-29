@@ -23,7 +23,7 @@ The example is **Demo Beta**. It has one action, which writes a numbered line to
 
 `route=local` means the mod handled its own shortcut. Kit was not involved.
 
-The title menu also shows an **Install CaretakerKit** entry. It opens the mod page for players who want the shared menus. [Caretaker Kit on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491)
+Return to the title menu. On a fresh profile, **Demo Beta** appears below **Install CaretakerKit**. Select the name to check the list of active Kit mods. Select **×**, restart the game and confirm that only **«** remains. Select **«** to restore the button. Only **Install CaretakerKit** opens the [mod page on Nexus Mods](https://www.nexusmods.com/thelastcaretaker/mods/491).
 
 ## Step 2. Add Kit and run the same action
 

@@ -5,12 +5,17 @@ UE4SS shared strings under `CaretakerKit/1/…` use the bootstrap format identif
 | Record | Writer and contents |
 |---|---|
 | `host` | The host advertises its version, session, working protocols and last publication time. |
-| `missing-host-owner` | The client responsible for the install notice publishes `owner` and `time`. All SDK versions supporting notices share this key and format. |
+| `missing-host-owner` | The install button owner publishes `owner`, `time` and `clientVersion`. The last field is absent on legacy clients. |
+| `missing-host-preference` | The current owner writes `collapsed=1` or `collapsed=0` on user input. This session value outlives ownership changes and takes precedence over the local JSON file. |
 | `roster`, `client/<modId>` | The client publishes ID ownership, timestamp, target session, snapshot revision, mod/SDK versions, protocols, SDK capabilities in `features`, and action/page descriptions. Since SDK 0.11.0, optional `modName` and `requested` carry its public name and requested capabilities. |
 | `welcome/<modId>` | The host confirms owner and revision, selects the highest common protocol, and returns shared capabilities, host version, recommended client version and routes. An incompatible client retains standalone input. |
 | `press/<modId>`, `grant/<modId>` | The client requests a key grant. The host checks the action generation and current binding. A reply matching the session, owner and sequence permits one invocation. |
 | `command/<modId>`, `result/<modId>` | The host routes a menu invocation to its owner. The client replies with the same sequence, including on refusal or a handler exception. |
 | `overrides` | Host assignments for this process. `bindings.ck` carries them across restarts. An empty string explicitly clears a binding. An absent field selects the author's default. |
+
+When no host is live, the first client waits five seconds and checks that `CaretakerKit/Scripts/main.lua` is missing. A newer SDK can take over a live button immediately. Compare major, minor and patch as numbers. A tie keeps the current owner. A missing version ranks below all versioned clients. Verify the new token before removing existing markers. Older clients already check the token before handling clicks and release their hooks after a takeover. When only legacy clients remain, they display their original button.
+
+The owner lists registrations from its own copy first, then reads matching live `client/<modId>` records from the roster. It uses the published name or the ID. The player can inspect the list without launching a browser. On an explicit toggle the SDK saves `collapsed` in `%LOCALAPPDATA%/CaretakerKit/host/install-notice.json` using the local JSON adapter. This works before a world loads. The list's open state is local to its menu.
 
 In `a.<actionId>`, `show` controls shortcut visibility in Kit and `showGame` controls visibility on the native Keybindings tab. Both accept `0` or `1`. If `showGame` is absent it inherits `show`. Both editors call `Service:assign`, which persists the player's choice and updates the route in `welcome/<modId>`.
 
