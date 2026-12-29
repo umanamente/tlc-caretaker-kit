@@ -555,17 +555,20 @@ class PreferencesBrowserTest(unittest.TestCase):
 
     def test_action_caption_previews_reverts_and_applies_through_the_sdk(self):
         engine = Engine()
-        host = engine.host(features="settings.1.define,settings.2.fields,actions.1.register,ui.1.buttonLabels")
+        host = engine.host(features="settings.1.define,settings.2.fields,actions.1.register,ui.1.buttonLabels,"
+                                    "ui.1.buttonHints,ui.1.actionConfirmation")
         lua = engine.sandbox()
         lua.globals().sdk = lua.execute(CLIENT)
         lua.execute("""
             mod=assert(sdk.connect({modId="sample",modVersion="1.0.0"}))
             local L=assert(mod.i18n.define({sourceLocale="en",gameLanguage=function() return "en" end,
                 picker={bind="general.language",widget="segments"}, names={en="English",fr="Français"},
-                catalogs={en={name="Run loadout",verb="Run"},fr={name="Lancer le profil",verb="Lancer"}}}))
+                catalogs={en={name="Run loadout",verb="Run",hint="Use this preset",question="Replace equipment?"},
+                          fr={name="Lancer le profil",verb="Lancer",hint="Utiliser ce profil",question="Remplacer le matériel ?"}}}))
             prefs=assert(mod.settings.define("general",{label="Settings",storage="session",fields={
                 {id="enabled",type="boolean",default=true,label="Enabled"}}}))
-            assert(mod.actions.register("run",{label=L:key("name"),buttonLabel=L:key("verb"),context="any",
+            assert(mod.actions.register("run",{label=L:key("name"),buttonLabel="Default",context="any",
+                readButtonLabel=function() return L:key("verb") end,buttonHint=L:key("hint"),confirm=L:key("question"),
                 run=function(e) source=e.source end}))
         """)
         engine.ticks()
@@ -591,10 +594,18 @@ class PreferencesBrowserTest(unittest.TestCase):
             page.evaluate(host.globals().drain())
         button = page.locator('[id="action-sample/run"]')
         self.assertEqual(button.inner_text(), "Run")
+        self.assertTrue(page.get_by_text("Use this preset",exact=True).is_visible())
         page.get_by_role("button", name="Français").click()
         dispatch("previewLanguage")
         self.assertEqual(button.inner_text(), "Lancer")
         self.assertTrue(page.get_by_text("Lancer le profil",exact=True).is_visible())
+        self.assertTrue(page.get_by_text("Utiliser ce profil",exact=True).is_visible())
+        button.click()
+        self.assertEqual(page.locator(".action-question").inner_text(),"Remplacer le matériel ?")
+        self.assertEqual(page.evaluate("document.activeElement.textContent"),"Отмена")
+        page.keyboard.press("Escape")
+        self.assertFalse(page.locator("#message").is_visible())
+        self.assertIsNone(lua.globals().source)
         self.assertEqual(lua.eval('prefs:get("language")'), ("auto", "ready"))
         self.assertEqual(host.eval('service.actions["sample/run"].buttonLabel'), "Run")
         page.locator("#defaults").click()
@@ -605,6 +616,7 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.evaluate(host.globals().drain())
         self.assertEqual(button.inner_text(), "Lancer")
         button.click()
+        page.locator("#message").get_by_role("button",name="Подтвердить").click()
         dispatch("action")
         self.assertEqual(lua.globals().source, "menu")
 
@@ -622,12 +634,15 @@ class PreferencesBrowserTest(unittest.TestCase):
         update(buttonLabel="Run",value="Preset 1")
         self.assertEqual(button.inner_text(),"Preset 1")
         self.assertEqual(hint.inner_text(),"Нажмите, чтобы изменить значение.")
+        update(buttonLabel="Run",value="Preset 1",buttonHint="Choose the next profile")
+        self.assertEqual(hint.inner_text(),"Choose the next profile")
         update(buttonLabel="Run",value=None)
         self.assertEqual(button.inner_text(),"Run")
         self.assertEqual(hint.count(),0)
-        update(buttonLabel="Run",available=False)
+        update(buttonLabel="Run",available=False,buttonHint="Choose the next profile")
         self.assertTrue(button.is_disabled())
         self.assertEqual(hint.count(),1)
+        self.assertNotIn("Choose the next profile", hint.inner_text())
         text = "<b>Run</b>" + "W"*150
         update(buttonLabel=text)
         self.assertEqual(button.text_content(),text)
@@ -635,6 +650,30 @@ class PreferencesBrowserTest(unittest.TestCase):
         for width in (1280, 800):
             page.set_viewport_size(dict(width=width,height=720))
             self.assertTrue(button.evaluate("b=>b.scrollWidth<=b.clientWidth && b.offsetWidth<=b.parentElement.clientWidth"))
+
+    def test_confirmation_cancels_safely_and_carries_the_registration_through_apply(self):
+        page = self.open_page("en")
+        action = dict(id="sample/run",mod="sample",label="Deposit",available=True,gameplay=True,
+                      confirm="4.12",confirmText="Move <all> items?")
+        group = dict(id="sample/view",mod="sample",label="Sample",status="ready",version="1.2.3",
+                     fields=[dict(id="sample/view/test",label="My setting",type="boolean",value=True,defaultValue=True)])
+        page.evaluate("m=>ckModsUpdate(m)",dict(initialMod="sample",actions=[action],preferences=[group]))
+        run = page.locator('[id="action-sample/run"]')
+        toggle = page.get_by_role("switch",name="My setting")
+        toggle.click()
+        run.click()
+        self.assertEqual(page.locator(".action-question").inner_text(),"Move <all> items?")
+        self.assertEqual(page.evaluate("document.activeElement.textContent"),"Stay")
+        page.keyboard.press("Enter")
+        self.assertFalse(toggle.is_checked())
+        self.assertEqual(page.title(),"CKM|ready")
+        run.click()
+        page.get_by_role("button",name="Apply and run").click()
+        self.assertIn("|applyAction||sample/run@4.12;sample/view/test:1.2.3:false",unquote(page.title()))
+        page.evaluate("ckModsResult(1,false,'')")
+        run.click()
+        page.get_by_role("button",name="Discard and run").click()
+        self.assertIn("|action|sample/run|4.12",unquote(page.title()))
 
     def test_gameplay_action_with_a_custom_label_uses_run_prompts_with_drafts(self):
         page = self.open_page("en")

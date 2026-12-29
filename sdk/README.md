@@ -28,7 +28,9 @@ Mods/BeaconLog/
 
 Put this example in `Scripts/main.lua`. Replace the mod ID with your own stable ID and set `modVersion` to your mod's version. Kit uses the mod and action IDs to remember player bindings and wheel assignments across updates.
 
-Use `buttonLabel` to put a verb on the Mod Settings button. For a translated caption, pass `L:key("reportButton", "Log")` from the mod's catalog. A current value from `readValue()` takes priority. Older versions still run the command with the default caption. [Button captions](../docs/developers/api/actions-register.md#button-captions)
+Use `buttonLabel` for a verb, `readButtonLabel()` for a changing caption and `buttonHint` for an explanation. A current value from `readValue()` takes priority. For translations use live references such as `L:key("reportButton", "Log")`. [Button captions](../docs/developers/api/actions-register.md#button-captions)
+
+Use `confirm = true` or a localized question on the action to require approval from the menu, shortcut, wheel and local SDK calls. Always bundle the updated client for this feature. Older SDKs ignore the field. [Confirmation and compatibility](../docs/developers/api/actions-register.md#confirmation)
 
 ```lua
 local client = require("beacon_log.vendor.CaretakerKitClient")
@@ -41,6 +43,7 @@ local mod = assert(client.connect({
 local report = assert(mod.actions.register("report", {
     label = "Report beacon status",
     buttonLabel = "Log",
+    buttonHint = "Write a report to the UE4SS log.",
     context = "any",
     run = function(event)
         print("[Beacon Log] Report requested via " .. event.source .. "\n")

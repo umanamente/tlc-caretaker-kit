@@ -20,6 +20,7 @@ local settingValues = {
 }
 
 local function settingIndex(action)
+    if action and action.confirm then return end
     local values = action and action.context == "any" and settingValues[action.fullId]
     if not values or not action.value then return end
     local value = action.value:lower()
@@ -196,7 +197,8 @@ local function model(menu, state, first)
         rows[#rows + 1] = table.concat({
             '{"id":', str(id), ',"mod":', str(action.client.id),
             ',"page":', str(action.page), ',"label":', str(action.label), ',"value":', str(action.value),
-            ',"buttonLabel":', str(action.buttonLabel),
+            ',"buttonLabel":', str(action.buttonLabel), ',"buttonHint":', str(action.buttonHint),
+            ',"confirm":', str(action.confirm), ',"confirmText":', str(action.confirmText),
             ',"setting":', settingIndex(action) or "null",
             ',"replaced":', replaced[id] and "true" or "false",
             ',"image":', action.image and ('{"src":' .. str(action.image.src) .. ',"alt":' .. str(action.image.alt) .. '}') or "null",
@@ -403,6 +405,9 @@ local errors = {
     ["F1 opens the quick menu"] = "F1 is reserved for the quick wheel.",
     ["could not save bindings"] = "Could not save the binding.",
     action_unavailable = "Action unavailable.",
+    confirmation_busy = "Action unavailable.",
+    confirmation_required = "Action unavailable.",
+    confirmation_unavailable = "Action unavailable.",
     result_unknown = "The mod did not confirm the change. Check the current value.",
     settings_conflict = "Settings changed. Review the current values and edit again.",
     settings_invalid_value = "One of the values is invalid.",
@@ -470,7 +475,7 @@ function Settings:applyNext(menu, state)
             local action = menu.service.actions[apply.open.id]
             local ok, reason
             if action and action.client.owner == apply.open.owner and action.gen == apply.open.gen then
-                ok, reason = menu:openFromPause(state,action)
+                ok, reason = menu:openFromPause(state,action,apply.open.confirmed)
             end
             if not ok then self:complete(menu,state,apply.seq,false,errorMessage(reason or "action_unavailable")) end
             return
@@ -563,7 +568,9 @@ function Settings:command(menu, state, seq, name, id, value)
                     local text = service.wire.label(actions["a." .. action])
                     if text then
                         labels[#labels+1] = str(modId .. "/" .. action) .. ':{"label":' .. str(text)
-                            .. ',"buttonLabel":' .. str(actions["b." .. action]) .. '}'
+                            .. ',"buttonLabel":' .. str(actions["b." .. action])
+                            .. ',"buttonHint":' .. str(actions["h." .. action])
+                            .. ',"confirmText":' .. str(actions["c." .. action]) .. '}'
                     end
                 end
                 local rows = settingsModel(service, groups)
@@ -602,13 +609,14 @@ function Settings:command(menu, state, seq, name, id, value)
     elseif name == "wheel" then
         menu:_showWheel(state, value ~= "" and value or nil)
     elseif name == "applyAction" then
-        local actionId, changes = value:match("^([%w_.%/-]+);(.*)$")
+        local actionId, confirmed, changes = value:match("^([%w_.%/-]+)@(%d+%.%d+);(.*)$")
+        if not actionId then actionId, changes = value:match("^([%w_.%/-]+);(.*)$") end
         local action = service.actions[actionId]
-        if not action or action.context ~= "gameplay" or state.name ~= "pause" then
+        if not action or action.confirm ~= confirmed or action.context ~= "gameplay" or state.name ~= "pause" then
             return self:complete(menu,state,seq,false,errorMessage("action_unavailable"))
         end
         self:apply(menu,state,seq,changes)
-        if self.applying then self.applying.open = {id=actionId,owner=action.client.owner,gen=action.gen} end
+        if self.applying then self.applying.open = {id=actionId,owner=action.client.owner,gen=action.gen,confirmed=confirmed} end
     elseif name == "apply" or name == "applyKeep" then
         self:apply(menu, state, seq, value, name == "applyKeep")
     elseif name == "resolvePreference" then
@@ -623,14 +631,18 @@ function Settings:command(menu, state, seq, name, id, value)
         if not queued then done(reason) end
     elseif name == "action" then
         local action = service.actions[id]
-        if action and action.context == "gameplay" and state.name == "pause" then
-            local ok, reason = menu:openFromPause(state, action)
+        local confirmed = value ~= "" and value or nil
+        if not action or confirmed ~= action.confirm then
+            return self:complete(menu,state,seq,false,errorMessage("action_unavailable"))
+        end
+        if action.context == "gameplay" and state.name == "pause" then
+            local ok, reason = menu:openFromPause(state, action, confirmed)
             if not ok then self:complete(menu,state,seq,false,errorMessage(reason)) end
-        elseif action and action.context ~= "gameplay" and not settingIndex(action) then
+        elseif action.context ~= "gameplay" and not settingIndex(action) then
             local queued, reason = service:invoke(id, function(result)
                 self:complete(menu, state, seq, result == "ok",
                     result == "ok" and Locale.text("Done") or (errorMessage(result)))
-            end)
+            end, "menu", confirmed)
             if not queued then self:complete(menu, state, seq, false, errorMessage(reason)) end
         else
             self:complete(menu, state, seq, false, errors.action_unavailable)

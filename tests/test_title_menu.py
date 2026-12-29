@@ -695,6 +695,16 @@ class TitleMenuTests(unittest.TestCase):
             paused=true; assert(menu:openFromPause(state,action))
             action.gen='2'; paused=false; menu:resume()
             assert(calls==1 and not menu.onResume)
+            paused=true; action.confirm='3.2'
+            assert(not menu:openFromPause(state,action))
+            assert(not menu:openFromPause(state,action,'3.1'))
+            assert(menu:openFromPause(state,action,'3.2'))
+            function menu.service:invoke(id,done,source,token)
+                assert(id=='test/open' and source=='menu' and token=='3.2')
+                calls=calls+1
+            end
+            paused=false; menu:resume(); menu:resume()
+            assert(calls==2 and not menu.onResume)
         """)
 
     def test_pause_uses_same_corner_button_without_changing_stock_navigation(self):

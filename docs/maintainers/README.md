@@ -47,7 +47,7 @@ Run the full suite and all three builds from the checkout. For a focused pass on
 
 From the title menu, open **Mod Settings** and press Enter and Space in a number field, a text field, the mod search and a set name in the wheel editor. The game must stay in the menu, and Space must appear in the text. Press both keys on a focused button and check that it acts once. In the wheel editor, click an empty area and press Escape. The editor must close and the game must stay in the menu.
 
-In Beacon Log, use **Log** and check for one report without a change-value hint. Preview Russian, revert, then apply Russian. Confirm that the action name and button change together and that the wheel still says **LOG**.
+In Beacon Log, use **Log** and check for one report and the **Log again** caption. Preview Russian, revert, then apply Russian. Confirm that the action name, button, hint and reset question change together and the wheel still says **LOG**. Try [resetting the counter](../developers/examples.md#try-a-guarded-action) with a shortcut, wheel and list. Check a held selection, cancellation, timeout and map travel. Verify that the normal game controls return after the prompt closes.
 
 For the [restart field example](../developers/api/settings-restart.md), save one change from the pause menu. Check the count above **Mod Settings** and open the same list from the amber strip. Navigate to the field, return to the title menu, and verify the notice remains. Try restoring and cancelling, then restore and confirm with **OK**. Verify focus returns to the menu and the notice disappears. Save a new change and restart the game to check the new startup value.
 

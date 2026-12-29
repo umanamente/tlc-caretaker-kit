@@ -24,8 +24,11 @@ if mod.ui.setCategory then
 end
 
 local count = 0
+local again = text:key("logAgain")
 local report = assert(mod.actions.register("report", {
     label = text:key("report"), buttonLabel = text:key("reportButton"), context = "any",
+    buttonHint = text:key("reportHint"),
+    readButtonLabel = function() if count > 0 then return again end end,
     run = function(event)
         count = count + 1
         local range = showRange == nil and "unavailable" or (showRange and radius .. "m" or "hidden")
@@ -34,8 +37,16 @@ local report = assert(mod.actions.register("report", {
 }))
 assert(mod.bindings.register(report, { default = "Ctrl+Shift+F10" }))
 assert(mod.quickMenu.offer(report, { text = "LOG" }))
+-- A harmless way to test confirmation from the menu, a shortcut or the wheel.
+local reset = assert(mod.actions.register("resetCount", {
+    label = text:key("counter"), buttonLabel = text:key("reset"), context = "any",
+    buttonHint = text:key("counterHint"), confirm = text:key("resetQuestion"),
+    run = function() count = 0 end,
+}))
+assert(mod.bindings.register(reset, { default = "Ctrl+Shift+F9" }))
+assert(mod.quickMenu.offer(reset, { text = "RST", defaultPinned = false }))
 assert(mod:whenAvailable("ui", 1, "registerPage", function(ui)
-    assert(ui.registerPage("main", { label = "Beacon Log", buttons = { report } }))
+    assert(ui.registerPage("main", { label = "Beacon Log", buttons = { report, reset } }))
 end))
 
 ModRef.OnUnload = function()

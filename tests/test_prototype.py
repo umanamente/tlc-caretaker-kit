@@ -315,7 +315,7 @@ class PrototypeTest(unittest.TestCase):
         host.execute('assert(not service.actions["sample/cycle"].buttonLabel)')
 
     def test_optional_captions_cannot_displace_actions_at_the_shared_record_limit(self):
-        host = self.engine.host(features="actions.1.register,ui.1.buttonLabels")
+        host = self.engine.host(features="actions.1.register,ui.1.buttonLabels,ui.1.buttonHints,ui.1.actionConfirmation")
         lua = self.engine.sandbox()
         lua.globals().sdk = lua.execute(CLIENT)
         lua.execute('''
@@ -324,13 +324,20 @@ class PrototypeTest(unittest.TestCase):
             for i=1,18 do tags[i]=string.rep("t",62)..i end
             for i=1,24 do
                 assert(mod.actions.register("a"..i,{label="Task "..i,tags=tags,
-                    buttonLabel=string.rep("R",160),run=function() end}))
+                    buttonLabel=string.rep("R",160),buttonHint=string.rep("H",160),
+                    confirm=string.rep("Q",160),run=function() end}))
             end
         ''')
         self.engine.ticks()
         host.execute('''
             assert(#service.actionOrder==24)
-            for _,id in ipairs(service.actionOrder) do assert(not service.actions[id].buttonLabel) end
+            for _,id in ipairs(service.actionOrder) do
+                local action = service.actions[id]
+                assert(not action.buttonLabel and not action.buttonHint and not action.confirmText)
+                assert(action.confirm)
+                local ok, reason = service:invoke(id, nil, "menu")
+                assert(not ok and reason == "confirmation_required")
+            end
         ''')
 
     def test_quick_menu_and_external_value_share_the_owners_action(self):

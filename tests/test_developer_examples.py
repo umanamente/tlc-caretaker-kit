@@ -76,10 +76,15 @@ class DeveloperExamplesTest(unittest.TestCase):
         beacon.execute("press(Key.F10)")
         self.engine.ticks()
         host = self.engine.host(features="actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.modCategories,ui.1.buttonLabels,"
-                                         "settings.1.define,settings.2.fields")
+                                         "settings.1.define,settings.2.fields,ui.1.buttonHints,ui.1.actionConfirmation")
+        self.engine.now += 1
         self.engine.ticks()
         report = host.eval('service.actions["example.beacon-log/report"]')
-        self.assertEqual((report.label, report.buttonLabel, report.value), ("Report beacon status", "Log", None))
+        self.assertEqual((report.label, report.buttonLabel, report.value), ("Report beacon status", "Log again", None))
+        self.assertIn("UE4SS", report.buttonHint)
+        reset = host.eval('service.actions["example.beacon-log/resetCount"]')
+        self.assertTrue(reset.confirm)
+        self.assertEqual(reset.confirmText, "Start the count over at zero?")
         category = host.eval('service.clients["example.beacon-log"].category')
         self.assertEqual((category.id, category.nested.id, category.nested.label), ("tools", "example.logs", "Logs"))
         host.execute("""
@@ -110,6 +115,15 @@ class DeveloperExamplesTest(unittest.TestCase):
         self.assertEqual(messages, [
             "[Beacon Log] invocation=1 source=hotkey range=35m", "[Beacon Log] invocation=2 source=menu range=hidden",
         ])
+        host.execute('''
+            local a=service.actions["example.beacon-log/resetCount"]
+            assert(not service:invoke(a.fullId))
+            assert(service:invoke(a.fullId,nil,"menu",a.confirm))
+        ''')
+        self.engine.ticks()
+        self.engine.now += 1
+        self.engine.ticks()
+        self.assertEqual(host.eval('service.actions["example.beacon-log/report"].buttonLabel'), "Log")
         beacon.execute("""
             local sdk = require("beacon_log.vendor.CaretakerKitClient")
             local mod = assert(sdk.connect({modId="example.beacon-log", modVersion="1.0.0"}))

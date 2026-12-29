@@ -348,22 +348,36 @@
     }
     const caption = action.value ?? action.buttonLabel ?? ckText("Open");
     const control = button(caption, "button action-button", id, () => {
-      if (!action.gameplay || !drafts.size) return send("action",action.id);
+      const edited = action.gameplay && drafts.size > 0;
+      const run = () => send("action", action.id, action.confirm || "");
+      if (!edited && !action.confirm) return run();
       const dialog = byId("message");
-      const custom = action.buttonLabel != null;
-      byId("message-title").textContent = custom ? ckText("Run this action with edited settings?") : ckText("Open with edited settings?");
-      dialog.querySelector(".message-body").textContent=action.label;
-      const apply=button(custom ? ckText("Apply and run") : ckText("Apply and open"),"button primary",null,()=>{
-        dialog.close();send("applyAction","",action.id+";"+serialize());
-      });
-      apply.disabled=hasInvalidDraft() || availableDrafts().length !== drafts.size;
-      dialog.querySelector(".dialog-actions").replaceChildren(apply,
-        button(custom ? ckText("Discard and run") : ckText("Discard and open"),"button",null,()=>{dialog.close();send("action",action.id);}),
-        button(ckText("Stay"),"button",null,()=>dialog.close()));
+      const custom = action.buttonLabel != null || action.confirm;
+      byId("message-title").textContent = !edited ? ckText("Confirm") :
+        custom ? ckText("Run this action with edited settings?") : ckText("Open with edited settings?");
+      const body = dialog.querySelector(".message-body");
+      body.textContent = action.label;
+      if (action.confirmText) body.append(element("p", "action-question", action.confirmText));
+      const cancel = button(edited ? ckText("Stay") : ckText("Cancel"), "button", null, () => dialog.close());
+      const choices = dialog.querySelector(".dialog-actions");
+      if (edited) {
+        const apply = button(custom ? ckText("Apply and run") : ckText("Apply and open"),"button primary",null,()=>{
+          const stamp = action.confirm ? "@" + action.confirm : "";
+          dialog.close(); send("applyAction","",action.id + stamp + ";" + serialize());
+        });
+        apply.disabled = hasInvalidDraft() || availableDrafts().length !== drafts.size;
+        choices.replaceChildren(apply,
+          button(custom ? ckText("Discard and run") : ckText("Discard and open"),"button",null,()=>{dialog.close();run();}),
+          cancel);
+      } else {
+        choices.replaceChildren(cancel, button(ckText("Confirm"),"button primary",null,()=>{dialog.close();run();}));
+      }
       dialog.showModal();
+      if (action.confirm) cancel.focus();
     });
     control.disabled = !action.available;
-    row(host,action.label,control,action.available ? (action.value ? ckText("Click to change the value.") : "") : ckText("Available from the pause menu."),action.image);
+    const hint = action.buttonHint ?? (action.value ? ckText("Click to change the value.") : "");
+    row(host,action.label,control,action.available ? hint : ckText("Available from the pause menu."),action.image);
   }
   const settingErrors = {
     settings_account_unavailable: ckText("The game did not return the active account."),
