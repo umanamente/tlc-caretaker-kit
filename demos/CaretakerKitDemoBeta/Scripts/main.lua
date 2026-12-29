@@ -1,5 +1,5 @@
 local client = require("ck_demo_beta.vendor.CaretakerKitClient")
-local mod, reason = client.connect({ modId = "caretakerkit.demo.beta", modVersion = "0.1.0" })
+local mod, reason = client.connect({ modId = "caretakerkit.demo.beta", modName = "Demo Beta", modVersion = "0.1.0" })
 assert(mod, reason)
 
 local count = 0

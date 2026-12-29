@@ -7,6 +7,7 @@
 -- The returned handle registers actions, shortcuts, settings and menu entries. This module
 -- runs the handlers in your mod's Lua state and exchanges descriptions with an installed Kit
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
+-- Without the host, connected clients share a collapsible install button and its local preference.
 -- Documentation: SDK/README.md and docs/developers/ in the developer archive.
 
 local CLIENT_VERSION = "1.3.0"
@@ -1275,12 +1276,13 @@ function Entry.surface(screen, spec)
 end
 
 -- Attach the entry to the appropriate menu canvas or pause overlay
--- and return the width and height to use for its contents.
+-- and return the dimensions and position for controls that can change size.
 function Entry.place(library, state, widget)
     local canvas = state.tree.RootWidget
     if state.name == "catalog" then
-        Entry.attach(canvas, widget, -42, -286, 240, 48)
-        return 240, 48
+        local position = { X = -42, Y = -286 }
+        Entry.attach(canvas, widget, position.X, position.Y, 240, 48)
+        return 240, 48, position
     end
     if state.name == "pause" and not canvas:IsA("/Script/UMG.CanvasPanel") then
         state.entryHost = Entry.viewportHost(library, state.pc)
@@ -1288,8 +1290,9 @@ function Entry.place(library, state, widget)
         state.entryHost:SetVisibility(4) -- SelfHitTestInvisible
         canvas:SetVisibility(4)
     end
-    Entry.attach(canvas, widget, -32, -28, 278, 60, { X = 1, Y = 1 })
-    return 278, 60
+    local position = { X = -32, Y = -28 }
+    Entry.attach(canvas, widget, position.X, position.Y, 278, 60, { X = 1, Y = 1 })
+    return 278, 60, position
 end
 
 -- Pass the menu's current open state to add or remove its separate pause overlay from the viewport.
@@ -1433,6 +1436,7 @@ local nextGeneration = 0
 
 -- Keep the ownership key and widget marker stable across SDK releases.
 Entry.noticeOwnerKey = "missing-host-owner"
+local NOTICE_PREFERENCE = "missing-host-preference"
 local NOTICE_MARKER = "CaretakerKitMissingHostNotice_"
 local NEXUS_URL = "https://www.nexusmods.com/thelastcaretaker/mods/491"
 local NOTICE_GRACE = 5
@@ -1465,7 +1469,7 @@ end
 -- Forget a notice screen by address and detach its marker and overlay when that menu disappears.
 local function dropNoticeEntry(current, address, state)
     current.screens[address] = nil
-    if state.buttonAddress then current.buttons[state.buttonAddress] = nil end
+    for _, key in ipairs(state.addresses or {}) do current.buttons[key] = nil end
     if Entry.valid(state.marker) then state.marker:RemoveFromParent() end
     if Entry.valid(state.entryHost) then state.entryHost:RemoveFromParent() end
 end
@@ -1500,14 +1504,54 @@ local function hostEntryMissing(now)
     return entryMissing
 end
 
--- Get the install button caption in the game's current language when creating or refreshing a notice.
-local function noticeLabel()
-    local captions = {de="CaretakerKit installieren", ["es-ES"]="Instalar CaretakerKit",
-        ["es-419"]="Instalar CaretakerKit", fi="Asenna CaretakerKit", fr="Installer CaretakerKit",
-        it="Installa CaretakerKit", ja="CaretakerKit をインストール", pl="Zainstaluj CaretakerKit",
-        ["pt-BR"]="Instalar CaretakerKit", ru="Установить CaretakerKit", ["sv-FI"]="Installera CaretakerKit",
-        uk="Встановити CaretakerKit", ["zh-Hans"]="安装 CaretakerKit"}
-    return captions[Entry.resolveLanguage(Entry.gameLanguage())] or "Install CaretakerKit"
+-- Standalone captions: install, collapse, restore, owning mods, other participants.
+local noticeLabels = {
+    en={"Install CaretakerKit", "Hide install button", "Show install button", "Button provided by", "Also using Kit"},
+    de={"CaretakerKit installieren", "Schaltfläche ausblenden", "Schaltfläche anzeigen", "Schaltfläche von", "Nutzen ebenfalls Kit"},
+    ["es-ES"]={"Instalar CaretakerKit", "Ocultar botón de instalación", "Mostrar botón de instalación", "Botón añadido por", "También usan Kit"},
+    fi={"Asenna CaretakerKit", "Piilota asennuspainike", "Näytä asennuspainiketta", "Painikkeen lisäsi", "Muut Kitin käyttäjät"},
+    fr={"Installer CaretakerKit", "Masquer le bouton d’installation", "Afficher le bouton d’installation", "Bouton ajouté par", "Utilisent aussi Kit"},
+    it={"Installa CaretakerKit", "Nascondi pulsante di installazione", "Mostra pulsante di installazione", "Pulsante aggiunto da", "Usano anche Kit"},
+    ja={"CaretakerKit をインストール", "インストールボタンを隠す", "インストールボタンを表示", "ボタンを追加した MOD", "Kit を使う他の MOD"},
+    pl={"Zainstaluj CaretakerKit", "Ukryj przycisk instalacji", "Pokaż przycisk instalacji", "Przycisk dodany przez", "Inne mody używające Kit"},
+    ["pt-BR"]={"Instalar CaretakerKit", "Ocultar botão de instalação", "Mostrar botão de instalação", "Botão adicionado por", "Também usam Kit"},
+    ru={"Установить CaretakerKit", "Свернуть кнопку установки", "Развернуть кнопку установки", "Источник кнопки", "Также используют Kit"},
+    ["sv-FI"]={"Installera CaretakerKit", "Dölj installationsknappen", "Visa installationsknappen", "Knappen lades till av", "Använder också Kit"},
+    uk={"Встановити CaretakerKit", "Згорнути кнопку встановлення", "Розгорнути кнопку встановлення", "Джерело кнопки", "Також використовують Kit"},
+    ["zh-Hans"]={"安装 CaretakerKit", "隐藏安装按钮", "显示安装按钮", "添加此按钮的模组", "也在使用 Kit 的模组"},
+}
+noticeLabels["es-419"] = noticeLabels["es-ES"]
+
+-- The client roster is live even without a host. Only this SDK copy knows which
+-- registrations supplied the button. Older peers may publish only a mod ID.
+local function noticeRoster()
+    local own, others, names = {}, {}, {}
+    for id, mod in pairs(mods) do
+        if mod.active then own[id] = mod.name or id end
+    end
+    for id, owner in pairs(read("roster") or {}) do
+        if not own[id] and identifier(id) then
+            local peer = read("client/" .. id)
+            if peer and peer.owner == owner and live(peer) then others[id] = label(peer.modName) or id end
+        end
+    end
+    for _, group in ipairs({ own, others }) do
+        for _, name in pairs(group) do names[name] = (names[name] or 0) + 1 end
+    end
+    local function sorted(group)
+        local rows = {}
+        for id, name in pairs(group) do
+            rows[#rows + 1] = names[name] > 1 and (name .. " (" .. id .. ")") or name
+        end
+        table.sort(rows, function(a, b)
+            local x, y = a:lower(), b:lower()
+            return x < y or (x == y and a < b)
+        end)
+        return rows
+    end
+    own, others = sorted(own), sorted(others)
+    return { first = own[1] or others[1], count = #own + #others,
+        own = table.concat(own, "\n"), others = table.concat(others, "\n") }
 end
 
 -- Log a notice failure when its text differs from the last one,
@@ -1520,12 +1564,51 @@ local function reportNoticeError(err)
     end
 end
 
+-- Read once per owner and write only on an explicit toggle. The session record
+-- keeps the choice across map loads and owner changes even on a read-only profile.
+local function noticeFile(collapsed)
+    local root = localProfile()
+    if not root or root == "" or root:find("?", 1, true) then return nil, "settings_path_unavailable" end
+    local directory = root .. "/CaretakerKit/host"
+    local path = directory .. "/install-notice.json"
+    local file = Preferences.file(path, jsonCodec(1))
+    if collapsed == nil then
+        local values, reason = file.read()
+        if not values then return nil, reason end
+        return values.collapsed == true
+    end
+    local ready, reason = ensureLocalDirectory(root, "host", directory)
+    if not ready then return nil, reason end
+    return withFileLock(path, function()
+        local values, revision = file.read()
+        if not values then return nil, revision end
+        return file.apply({ collapsed = collapsed }, revision)
+    end)
+end
+
+local function noticePreference(collapsed)
+    if collapsed == nil then
+        local session = read(NOTICE_PREFERENCE)
+        if session and session.collapsed then return session.collapsed == "1" end
+    else
+        write(NOTICE_PREFERENCE, { collapsed = collapsed and "1" or "0" })
+    end
+    local ok, result, reason = pcall(noticeFile, collapsed)
+    if not ok or result == nil then reportNoticeError(ok and reason or result) end
+    return ok and result == true
+end
+
 local noticeFace = { R = .055, G = .106, B = .125, A = 1 }
 local noticeText = { R = .93, G = .95, B = .92, A = 1 }
 local noticeAccent = { R = 1, G = .75, B = .44, A = 1 }
 local noticeFrame = { R = .83, G = .63, B = .39, A = 1 }
 local topLeft, center = { X = 0, Y = 0 }, { X = .5, Y = .5 }
 local noPadding = { Left = 0, Right = 0, Top = 0, Bottom = 0 }
+local TOGGLE_SIZE, TOGGLE_GAP = 32, 8
+local INSTALL_HEIGHT, SUMMARY_HEIGHT = 46, 32
+local NOTICE_HEIGHT = INSTALL_HEIGHT + SUMMARY_HEIGHT
+local noticePanel = { R = .019, G = .043, B = .053, A = 1 }
+local noticeMuted = { R = .58, G = .84, B = .83, A = 1 }
 
 -- Construct a uniquely named, transient UMG widget in this menu's widget tree for the install notice.
 local function noticeWidget(current, state, name)
@@ -1539,9 +1622,76 @@ local function noticeWidget(current, state, name)
     return widget
 end
 
--- Style the install button and draw its warning icon
--- and border using the dimensions returned by Entry.place.
-local function styleNotice(current, state, widget, width, height)
+-- Keep all three controls stationary. The list grows up from the title and
+-- pause menus, or down from the catalog where the entry is near the top.
+local function layoutNotice(state, collapsed)
+    local down = state.name == "catalog"
+    local open = not collapsed and state.open
+    local extra = open and (state.listHeight + 6) or 0
+    local y = down and 0 or extra
+    local inset = (NOTICE_HEIGHT - TOGGLE_SIZE) / 2
+    local base = state.origin.Y - (down and 24 or 0)
+    if collapsed then base = base + (down and inset or -inset) end
+    state.marker.Slot:SetPosition({ X = state.origin.X, Y = base })
+    state.marker.Slot:SetSize({ X = collapsed and TOGGLE_SIZE or state.width,
+        Y = collapsed and TOGGLE_SIZE or NOTICE_HEIGHT + extra })
+    state.toggle.Slot:SetPosition({ X = 0, Y = collapsed and 0 or y + inset })
+    state.body.Slot:SetPosition({ X = 0, Y = y })
+    state.summary.Slot:SetPosition({ X = 0, Y = y + INSTALL_HEIGHT })
+    state.details.Slot:SetPosition({ X = 0, Y = down and NOTICE_HEIGHT + 6 or 0 })
+    state.details:SetVisibility(open and 0 or 1)
+    state.chevron:SetRenderTransformAngle((not not open) == down and 0 or 180)
+    if collapsed and (state.button.Button:HasUserFocus(state.pc) or state.summary.Button:HasUserFocus(state.pc)) then
+        state.toggle.Button:SetUserFocus(state.pc)
+    end
+    state.body:SetVisibility(collapsed and 1 or 4) -- Collapsed / SelfHitTestInvisible
+    state.summary:SetVisibility(collapsed and 1 or 0)
+    state.cross:SetVisibility(collapsed and 1 or 3)
+    state.arrows:SetVisibility(collapsed and 3 or 1)
+    state.toggle.Button:SetToolTipText(FText(state.labels[collapsed and 3 or 2]))
+end
+
+local function noticeTextStyle(text, size, color, wrap)
+    local font = text.Font
+    font.Size = size
+    text:SetFont(font)
+    text:SetColorAndOpacity(Entry.slateColor(color))
+    text:SetAutoWrapText(wrap)
+end
+
+-- Reuse the same text blocks so a heartbeat never resets the player's scroll position.
+local function syncNotice(current, state)
+    local labels, roster = current.labels, current.roster
+    state.labels, state.roster = labels, roster
+    state.button.Text = labels[1]
+    state.button.ButtonText:SetText(FText(labels[1]))
+    state.summary.Text = roster.first
+    state.summary.ButtonText:SetText(FText(roster.first))
+    state.summary.Button:SetToolTipText(FText(labels[4] .. "\n" .. roster.own))
+    state.count:SetText(FText(roster.count > 1 and ("+" .. (roster.count - 1)) or ""))
+    state.ownerTitle:SetText(FText(labels[4]))
+    state.owners:SetText(FText(roster.own))
+    state.otherTitle:SetText(FText(labels[5]))
+    state.others:SetText(FText(roster.others))
+    local more = roster.others ~= ""
+    state.otherTitle:SetVisibility(more and 3 or 1)
+    state.others:SetVisibility(more and 3 or 1)
+    state.listHeight = math.min(210, (more and 78 or 46) + 24 * roster.count)
+    state.details.Slot:SetSize({ X = state.bodyWidth, Y = state.listHeight })
+    layoutNotice(state, current.collapsed)
+end
+
+local function styleNoticeButton(button, framed)
+    local style = button.WidgetStyle
+    Entry.rounded(style.Normal, noticeFace, 6, framed and noticeFrame, framed and 1)
+    Entry.rounded(style.Hovered, { R = .09, G = .16, B = .18, A = 1 }, 6, framed and noticeAccent, framed and 2)
+    Entry.rounded(style.Pressed, { R = .04, G = .08, B = .10, A = 1 }, 6, framed and noticeAccent, framed and 2)
+    style.NormalPadding, style.PressedPadding = noPadding, noPadding
+    button:SetBackgroundColor({ R = 1, G = 1, B = 1, A = 1 })
+end
+
+-- Draw both symbols with Slate brushes so the native font needs no special glyphs.
+local function styleNotice(current, state, width, height)
     -- Draw one rounded line segment on the supplied canvas.
     -- Position its center at x, y and rotate it by angle degrees.
     local function stroke(canvas, x, y, length, thickness, angle, color)
@@ -1556,13 +1706,13 @@ local function styleNotice(current, state, widget, width, height)
     local spacing = (width - 24) / (columns - 1)
     for column = 1, columns do
         local x = 12 + (column - 1) * spacing
-        stroke(state.marker, x, 1, 9, 1.5, 0, noticeFrame)
-        stroke(state.marker, x, height - 1, 9, 1.5, 0, noticeFrame)
+        stroke(state.body, x, 1, 9, 1.5, 0, noticeFrame)
+        stroke(state.body, x, height - 1, 9, 1.5, 0, noticeFrame)
     end
     for row = 1, 3 do
         local y = row * height / 4
-        stroke(state.marker, 1, y, 7, 1.5, 90, noticeFrame)
-        stroke(state.marker, width - 1, y, 7, 1.5, 90, noticeFrame)
+        stroke(state.body, 1, y, 7, 1.5, 90, noticeFrame)
+        stroke(state.body, width - 1, y, 7, 1.5, 90, noticeFrame)
     end
 
     local icon = noticeWidget(current, state, "CanvasPanel")
@@ -1572,13 +1722,8 @@ local function styleNotice(current, state, widget, width, height)
     stroke(icon, 12, 11.5, 5.5, 2, 90, noticeAccent)
     stroke(icon, 12, 17, 2.2, 2.2, 0, noticeAccent)
 
-    local button, label = widget.Button, widget.ButtonText
-    local style = button.WidgetStyle
-    Entry.rounded(style.Normal, noticeFace, 6)
-    Entry.rounded(style.Hovered, { R = .09, G = .16, B = .18, A = 1 }, 6)
-    Entry.rounded(style.Pressed, { R = .04, G = .08, B = .10, A = 1 }, 6)
-    style.NormalPadding, style.PressedPadding = noPadding, noPadding
-    button:SetBackgroundColor({ R = 1, G = 1, B = 1, A = 1 })
+    local button, label = state.button.Button, state.button.ButtonText
+    styleNoticeButton(button)
 
     local iconSize = noticeWidget(current, state, "SizeBox")
     iconSize:SetWidthOverride(24)
@@ -1600,9 +1745,68 @@ local function styleNotice(current, state, widget, width, height)
     row.Slot:SetPadding({ Left = 13, Right = 13, Top = 0, Bottom = 0 })
     row.Slot:SetHorizontalAlignment(1)
     row.Slot:SetVerticalAlignment(2)
+
+    -- A separate native button opens the roster without activating the Nexus link.
+    local summary = state.summary.Button
+    styleNoticeButton(summary)
+    Entry.rounded(summary.WidgetStyle.Normal, noticePanel, 5)
+    local strip = noticeWidget(current, state, "CanvasPanel")
+    summary:SetContent(strip)
+    strip.Slot:SetPadding(noPadding)
+    strip.Slot:SetHorizontalAlignment(0)
+    strip.Slot:SetVerticalAlignment(0)
+    local name = state.summary.ButtonText
+    noticeTextStyle(name, 13, noticeMuted, false)
+    name:SetTextOverflowPolicy(1)
+    name:SetClipping(1)
+    name:SetJustification(0)
+    Entry.attach(strip, name, 14, 5, width - 89, 23, topLeft)
+    state.count = noticeWidget(current, state, "TextBlock")
+    noticeTextStyle(state.count, 13, noticeAccent, false)
+    state.count:SetJustification(2)
+    Entry.attach(strip, state.count, width - 72, 5, 34, 23, topLeft)
+    state.chevron = noticeWidget(current, state, "CanvasPanel")
+    Entry.attach(strip, state.chevron, width - 20, 16, 16, 16, topLeft, center)
+    stroke(state.chevron, 5, 8, 9, 2, -45, noticeMuted)
+    stroke(state.chevron, 11, 8, 9, 2, 45, noticeMuted)
+
+    state.details = noticeWidget(current, state, "Border")
+    Entry.rounded(state.details.Background, noticePanel, 6, noticeMuted, 1)
+    state.details:SetPadding({ Left = 14, Right = 10, Top = 10, Bottom = 10 })
+    Entry.attach(state.marker, state.details, 0, 0, width, 1, topLeft)
+    local scroll = noticeWidget(current, state, "ScrollBox")
+    scroll:SetVisibility(0)
+    state.details:SetContent(scroll)
+    local function lines(title, top)
+        local text = noticeWidget(current, state, "TextBlock")
+        noticeTextStyle(text, title and 12 or 14, title and noticeAccent or noticeText, true)
+        scroll:AddChild(text):SetPadding({ Left = 0, Right = 4, Top = top, Bottom = 0 })
+        return text
+    end
+    state.ownerTitle, state.owners = lines(true, 0), lines(false, 3)
+    state.otherTitle, state.others = lines(true, 10), lines(false, 3)
+
+    local toggle = state.toggle.Button
+    styleNoticeButton(toggle, true)
+    local glyph = noticeWidget(current, state, "CanvasPanel")
+    toggle:SetContent(glyph)
+    glyph.Slot:SetPadding(noPadding)
+    glyph.Slot:SetHorizontalAlignment(0)
+    glyph.Slot:SetVerticalAlignment(0)
+    local function layer()
+        local canvas = noticeWidget(current, state, "CanvasPanel")
+        Entry.attach(glyph, canvas, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, center)
+        return canvas
+    end
+    state.cross, state.arrows = layer(), layer()
+    for _, angle in ipairs({-45, 45}) do stroke(state.cross, 16, 16, 17, 2, angle, noticeText) end
+    for _, x in ipairs({12, 20}) do
+        stroke(state.arrows, x, 13, 10, 2.5, -45, noticeAccent)
+        stroke(state.arrows, x, 19, 10, 2.5, 45, noticeAccent)
+    end
 end
 
--- Add a marked install button to this menu and associate its address with the shared click hook.
+-- One marker owns all controls, so the host and older clients can remove them together.
 local function attachNotice(current, state)
     if not current.hookPre then
         current.library = StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")
@@ -1623,30 +1827,50 @@ local function attachNotice(current, state)
         FName(NOTICE_MARKER .. current.owner .. "_" .. current.serial), EObjectFlags.RF_Transient)
     assert(Entry.valid(state.marker), "notice canvas creation failed")
     state.marker:SetVisibility(4) -- SelfHitTestInvisible
-    local width, height = Entry.place(current.library, state, state.marker)
-    local caption = noticeLabel()
-    local button = Entry.button(current.library, current.buttonClass, state, caption)
-    Entry.attach(state.marker, button, 0, 0, width, height, topLeft)
-    styleNotice(current, state, button, width, height)
-    state.button = button
-    state.buttonAddress = button:GetAddress()
-    state.caption = caption
-    current.buttons[state.buttonAddress] = state
+    local width, _, origin = Entry.place(current.library, state, state.marker)
+    state.width, state.bodyWidth, state.origin = width + TOGGLE_GAP + TOGGLE_SIZE, width, origin
+    if state.name == "catalog" then state.marker.Slot:SetAlignment({ X = 1, Y = 0 }) end
+    state.body = noticeWidget(current, state, "CanvasPanel")
+    Entry.attach(state.marker, state.body, 0, 0, width, INSTALL_HEIGHT, topLeft)
+    state.addresses = {}
+    local function control(action, text)
+        local widget = Entry.button(current.library, current.buttonClass, state, text)
+        local address = widget:GetAddress()
+        state.addresses[#state.addresses + 1] = address
+        current.buttons[address] = { state = state, address = address, action = action }
+        return widget
+    end
+    state.button = control("install", current.labels[1])
+    state.toggle = control("toggle", "")
+    state.summary = control("list", current.roster.first)
+    Entry.attach(state.body, state.button, 0, 0, width, INSTALL_HEIGHT, topLeft)
+    Entry.attach(state.marker, state.toggle, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, { X = 1, Y = 0 })
+    Entry.attach(state.marker, state.summary, 0, 0, width, SUMMARY_HEIGHT, topLeft)
+    styleNotice(current, state, width, INSTALL_HEIGHT)
+    syncNotice(current, state)
 end
 
 -- Refresh notice captions, remove expired screens and attach
 -- buttons to newly discovered menus for the current owner.
 local function scanNotices(current)
-    local caption = noticeLabel()
+    current.labels = noticeLabels[Entry.resolveLanguage(Entry.gameLanguage())] or noticeLabels.en
+    local checked
+    local function refreshRoster()
+        if checked then return end
+        checked = true
+        local rows = noticeRoster()
+        local last = current.roster
+        if not last or rows.own ~= last.own or rows.others ~= last.others then current.roster = rows end
+    end
     for address, state in pairs(current.screens) do
         if not Entry.valid(state.screen) or not Entry.valid(state.button) or not Entry.valid(state.marker)
+            or not Entry.valid(state.toggle) or not Entry.valid(state.body) or not Entry.valid(state.summary)
             or not Entry.valid(state.marker:GetParent())
             or (state.name == "title" and Entry.visible(state.screen.ModsBtn)) then
             dropNoticeEntry(current, address, state)
-        elseif state.caption ~= caption then
-            state.caption = caption
-            state.button.Text = caption
-            state.button.ButtonText:SetText(FText(caption))
+        else
+            if not current.collapsed and Entry.active(state) then refreshRoster() end
+            if state.labels ~= current.labels or state.roster ~= current.roster then syncNotice(current, state) end
         end
     end
     for _, spec in ipairs(Entry.screens) do
@@ -1657,6 +1881,7 @@ local function scanNotices(current)
                 if state then
                     local address = screen:GetAddress()
                     current.screens[address] = state
+                    refreshRoster()
                     local ok, err = pcall(attachNotice, current, state)
                     if not ok then
                         dropNoticeEntry(current, address, state)
@@ -1668,8 +1893,25 @@ local function scanNotices(current)
     end
 end
 
--- Run on the game thread to maintain a single install notice across client copies. After a confirmed click,
--- recheck ownership and host availability before opening the Caretaker Kit page on Nexus Mods.
+-- Releases use numeric major.minor.patch. A live owner from before the toggle
+-- has no clientVersion. Equal versions keep the existing owner.
+local function newerNoticeClient(other)
+    if other == CLIENT_VERSION then return false end
+    if not version(other) then return true end
+    local mine, theirs = CLIENT_VERSION:gmatch("%d+"), other:gmatch("%d+")
+    for _ = 1, 3 do
+        local a, b = tonumber(mine()), tonumber(theirs())
+        if a ~= b then return a > b end
+    end
+    return false
+end
+
+local function publishNoticeOwner(id, now)
+    return write(Entry.noticeOwnerKey, { owner = id, time = now, clientVersion = CLIENT_VERSION })
+end
+
+-- All contenders run on the game thread. Publish and verify the new claim
+-- before detaching the previous owner's marker, including its pause overlay.
 local function pumpNotice()
     if loading or not next(mods) or not modsRoot or hostLive() then
         missingSince = nil
@@ -1678,26 +1920,25 @@ local function pumpNotice()
     end
     local now = os.time()
     missingSince = missingSince or now
-    if now - missingSince < NOTICE_GRACE or not hostEntryMissing(now) then
+    local owner = read(Entry.noticeOwnerKey)
+    -- A client that already owns the button has waited through the grace period.
+    if (now - missingSince < NOTICE_GRACE and not live(owner)) or not hostEntryMissing(now) then
         stopNotice()
         return
     end
 
-    -- Claim and UI changes run without yielding on the game thread.
-    local owner = read(Entry.noticeOwnerKey)
     if notice and (not owner or notice.owner ~= owner.owner) then stopNotice() end
     if not notice then
-        if live(owner) or type(FindAllOf) ~= "function" then return end
+        if type(FindAllOf) ~= "function" or (live(owner) and not newerNoticeClient(owner.clientVersion)) then return end
         local id = token()
-        if not id then return end
+        if not id or not publishNoticeOwner(id, now) then return end
+        local claim = read(Entry.noticeOwnerKey)
+        if not claim or claim.owner ~= id then return end
         if owner and owner.owner then Entry.removeNotices() end
-        if not write(Entry.noticeOwnerKey, { owner = id, time = now }) then return end
-        owner = read(Entry.noticeOwnerKey)
-        if not owner or owner.owner ~= id then return end
-        notice = { owner = id, screens = {}, buttons = {}, serial = 0 }
+        notice = { owner = id, screens = {}, buttons = {}, serial = 0, collapsed = noticePreference() }
     end
     if notice.lastScan ~= now then
-        if not write(Entry.noticeOwnerKey, { owner = notice.owner, time = now }) then
+        if notice.lastScan and not publishNoticeOwner(notice.owner, now) then
             stopNotice()
             return
         end
@@ -1708,15 +1949,29 @@ local function pumpNotice()
 
     local clicked = notice.clicked
     notice.clicked = nil
-    if clicked and notice.buttons[clicked.buttonAddress] == clicked and Entry.active(clicked)
-        and notice.lastLaunch ~= now then
-        local latest = read(Entry.noticeOwnerKey)
-        if latest and latest.owner == notice.owner and not hostLive() then
-            notice.lastLaunch = now
-            local system = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
-            assert(Entry.valid(system), "browser launcher unavailable")
-            system:LaunchURL(NEXUS_URL)
+    if not clicked or notice.buttons[clicked.address] ~= clicked or not Entry.active(clicked.state)
+        or not Entry.valid(clicked.state.marker) or not Entry.valid(clicked.state.marker:GetParent()) then return end
+    local latest = read(Entry.noticeOwnerKey)
+    if not latest or latest.owner ~= notice.owner or hostLive() then return end
+    if clicked.action == "toggle" then
+        notice.collapsed = not notice.collapsed
+        if not notice.collapsed then notice.roster = noticeRoster() end
+        for _, state in pairs(notice.screens) do
+            state.open = false
+            syncNotice(notice, state)
         end
+        noticePreference(notice.collapsed)
+    elseif notice.collapsed then
+        return
+    elseif clicked.action == "list" then
+        local state = clicked.state
+        state.open = not state.open
+        layoutNotice(state, false)
+    elseif clicked.action == "install" and notice.lastLaunch ~= now then
+        notice.lastLaunch = now
+        local system = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+        assert(Entry.valid(system), "browser launcher unavailable")
+        system:LaunchURL(NEXUS_URL)
     end
 end
 

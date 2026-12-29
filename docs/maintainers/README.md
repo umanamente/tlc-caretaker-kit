@@ -45,6 +45,8 @@ Run the full suite and all three builds from the checkout. For a focused pass on
 
 ## In-game checks
 
+With Kit absent, load one mod with the original client and Demo Beta with the current client. Repeat with the order reversed. Confirm one install button. Open its mod list and check the source, the other mod and the count. Try the title menu, native mod catalog and pause menu. Check the **×** and **«** controls with a mouse and controller. Only the install action should open a browser. Collapse the button, restart, restore it and add Kit. Check that the entire control disappears when Mod Settings takes over.
+
 From the title menu, open **Mod Settings** and press Enter and Space in a number field, a text field, the mod search and a set name in the wheel editor. The game must stay in the menu, and Space must appear in the text. Press both keys on a focused button and check that it acts once. In the wheel editor, click an empty area and press Escape. The editor must close and the game must stay in the menu.
 
 For the [restart field example](../developers/api/settings-restart.md), save one change from the pause menu. Check the count above **Mod Settings** and open the same list from the amber strip. Navigate to the field, return to the title menu, and verify the notice remains. Try restoring and cancelling, then restore and confirm with **OK**. Verify focus returns to the menu and the notice disappears. Save a new change and restart the game to check the new startup value.
