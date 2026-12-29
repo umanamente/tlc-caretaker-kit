@@ -13,7 +13,7 @@ The developer ZIP contains three installable UE4SS mods under `Mods/`. Each incl
 Beacon Log uses `%LOCALAPPDATA%/CaretakerKit/mods/example.beacon-log/config.ini`. On first start it copies the legacy `%LOCALAPPDATA%/CaretakerKit-BeaconLog-example.ini` when available, otherwise it seeds the file from the packaged `config.default.ini`. Its language picker uses the SDK's separate default local store. The public field `showRange` maps to `[Display] ShowRange`. The setter and the Kit editor share one adapter. The report reads the value cached by the `onChanged` callback.
 
 1. In a fresh test profile, copy **before.ini** to the legacy path and run Beacon Log with just UE4SS. Verify that the new user INI matches that file byte for byte. [Initial file](examples/before.ini)
-2. Start the game. Run **Report beacon status**. The log shows `range=35m`. In the English form set **Range** to 50, turn off **Show range**, then press **OK**.
+2. Start the game. Choose **Log** beside **Report beacon status**. The log shows `range=35m`. In the English form set **Range** to 50, turn off **Show range**, then press **OK**.
 3. Compare the saved INI with the expected file. `Yes` becomes `No`, `Radius` becomes `50`, and the inline comment and the unrelated `Units` entry survive. Restart, enable **Show range** and run the report. It now shows `range=50m`. [Expected file after step 2](examples/after.ini)
 
 ## Reuse a storage recipe

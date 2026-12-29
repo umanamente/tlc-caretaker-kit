@@ -26,6 +26,8 @@ When the selected chord matches the registered default, the host returns the exa
 
 Additive fields keep the format. New capabilities negotiate independently. Changing an existing call's meaning requires a new major version. The host publishes protocol 1.
 
+`ui.1.buttonLabels` adds optional `b.<actionId>` captions alongside `a.<actionId>` in the client snapshot and `preview-actions/<modId>`. Hosts read captions only for registered actions with the negotiated capability. The mod resolves its own locale. If the client record exceeds the size limit it retries without captions before dropping other optional metadata. The UI prefers the provider value, then the caption, then localized **Open**. Only a provider value adds the change-value hint.
+
 `settings.2.fields` adds typed choice lists, editor metadata and help to the existing preference snapshots. Large choice lists use 48 options per record at `preferences/<mod>/<group>/<field>/<page>`. The host checks owner, group generation, text revision and expected count before exposing the group. A language preview uses the settings command queue and a separate `preview/` namespace. Every projection carries its session and sequence. Previewing reads the catalogs without calling storage adapters or listeners.
 
 `settings.2.sliderInput` adds `stops`, a comma-separated list of numbers, and `editable="1"` to the field record of a range slider. Without this capability the client publishes such a field with `widget="input"`.

@@ -47,6 +47,8 @@ Run the full suite and all three builds from the checkout. For a focused pass on
 
 From the title menu, open **Mod Settings** and press Enter and Space in a number field, a text field, the mod search and a set name in the wheel editor. The game must stay in the menu, and Space must appear in the text. Press both keys on a focused button and check that it acts once. In the wheel editor, click an empty area and press Escape. The editor must close and the game must stay in the menu.
 
+In Beacon Log, use **Log** and check for one report without a change-value hint. Preview Russian, revert, then apply Russian. Confirm that the action name and button change together and that the wheel still says **LOG**.
+
 For the [restart field example](../developers/api/settings-restart.md), save one change from the pause menu. Check the count above **Mod Settings** and open the same list from the amber strip. Navigate to the field, return to the title menu, and verify the notice remains. Try restoring and cancelling, then restore and confirm with **OK**. Verify focus returns to the menu and the notice disappears. Save a new change and restart the game to check the new startup value.
 
 Use an isolated game profile. With UE4SS alone, trigger Demo Beta's shortcut and check for one invocation. With Kit installed, invoke the same action through the menu and wheel. Rebind the shortcut and change a wheel slot, restart the game, then verify both choices and confirm the original key is free. For storage changes, apply a setting in Beacon Log and verify its INI after restart. [Examples and expected results](../developers/examples.md)

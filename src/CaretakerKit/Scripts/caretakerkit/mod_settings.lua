@@ -196,6 +196,7 @@ local function model(menu, state, first)
         rows[#rows + 1] = table.concat({
             '{"id":', str(id), ',"mod":', str(action.client.id),
             ',"page":', str(action.page), ',"label":', str(action.label), ',"value":', str(action.value),
+            ',"buttonLabel":', str(action.buttonLabel),
             ',"setting":', settingIndex(action) or "null",
             ',"replaced":', replaced[id] and "true" or "false",
             ',"image":', action.image and ('{"src":' .. str(action.image.src) .. ',"alt":' .. str(action.image.alt) .. '}') or "null",
@@ -558,9 +559,12 @@ function Settings:command(menu, state, seq, name, id, value)
             if state.modsView ~= self or not self.browser:IsValid() then return end
             if groups then
                 local labels = {}
-                for key, text in pairs(actions) do
-                    local action = key:match("^a%.(.+)$")
-                    if action then labels[#labels+1] = str(modId .. "/" .. action) .. ":" .. str(text) end
+                for action in pairs(service.clients[modId].actions) do
+                    local text = service.wire.label(actions["a." .. action])
+                    if text then
+                        labels[#labels+1] = str(modId .. "/" .. action) .. ':{"label":' .. str(text)
+                            .. ',"buttonLabel":' .. str(actions["b." .. action]) .. '}'
+                    end
                 end
                 local rows = settingsModel(service, groups)
                 self.browser:ExecuteJavascript("window.ckModsPreview(" .. str(id) .. "," .. str(language)

@@ -75,9 +75,11 @@ class DeveloperExamplesTest(unittest.TestCase):
         self.engine.ticks()
         beacon.execute("press(Key.F10)")
         self.engine.ticks()
-        host = self.engine.host(features="actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.modCategories,"
+        host = self.engine.host(features="actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.modCategories,ui.1.buttonLabels,"
                                          "settings.1.define,settings.2.fields")
         self.engine.ticks()
+        report = host.eval('service.actions["example.beacon-log/report"]')
+        self.assertEqual((report.label, report.buttonLabel, report.value), ("Report beacon status", "Log", None))
         category = host.eval('service.clients["example.beacon-log"].category')
         self.assertEqual((category.id, category.nested.id, category.nested.label), ("tools", "example.logs", "Logs"))
         host.execute("""

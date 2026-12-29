@@ -553,6 +553,108 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.get_by_role("button", name="Half as often", exact=True).click()
         self.assertEqual(page.get_by_role("slider", name="Named").get_attribute("aria-valuetext"), "Half as often")
 
+    def test_action_caption_previews_reverts_and_applies_through_the_sdk(self):
+        engine = Engine()
+        host = engine.host(features="settings.1.define,settings.2.fields,actions.1.register,ui.1.buttonLabels")
+        lua = engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute("""
+            mod=assert(sdk.connect({modId="sample",modVersion="1.0.0"}))
+            local L=assert(mod.i18n.define({sourceLocale="en",gameLanguage=function() return "en" end,
+                picker={bind="general.language",widget="segments"}, names={en="English",fr="Français"},
+                catalogs={en={name="Run loadout",verb="Run"},fr={name="Lancer le profil",verb="Lancer"}}}))
+            prefs=assert(mod.settings.define("general",{label="Settings",storage="session",fields={
+                {id="enabled",type="boolean",default=true,label="Enabled"}}}))
+            assert(mod.actions.register("run",{label=L:key("name"),buttonLabel=L:key("verb"),context="any",
+                run=function(e) source=e.source end}))
+        """)
+        engine.ticks()
+        host.execute("""
+            local Settings=require("caretakerkit.mod_settings")
+            menu={service=service}
+            messages={}
+            view=setmetatable({browser={IsValid=function() return true end,
+                ExecuteJavascript=function(_,js) table.insert(messages,js) end}}, Settings)
+            screen={name="title",initialMod="sample",modsView=view}
+            function drain() local batch=table.concat(messages,";"); messages={}; return batch end
+            function command(...) view:command(menu,screen,...) end
+            view:update(menu,screen)
+        """)
+        page = self.open_page("ru")
+        page.set_default_timeout(2500)
+        page.evaluate(host.globals().drain())
+        def dispatch(expected):
+            _, seq, cmd, key, value = page.title().split("|")
+            self.assertEqual(cmd, expected)
+            host.globals().command(int(seq), cmd, unquote(key), unquote(value))
+            engine.ticks()
+            page.evaluate(host.globals().drain())
+        button = page.locator('[id="action-sample/run"]')
+        self.assertEqual(button.inner_text(), "Run")
+        page.get_by_role("button", name="Français").click()
+        dispatch("previewLanguage")
+        self.assertEqual(button.inner_text(), "Lancer")
+        self.assertTrue(page.get_by_text("Lancer le profil",exact=True).is_visible())
+        self.assertEqual(lua.eval('prefs:get("language")'), ("auto", "ready"))
+        self.assertEqual(host.eval('service.actions["sample/run"].buttonLabel'), "Run")
+        page.locator("#defaults").click()
+        self.assertEqual(button.inner_text(), "Run")
+        lua.execute('assert(prefs:set("language","fr"))')
+        engine.ticks()
+        host.execute("view:update(menu,screen)")
+        page.evaluate(host.globals().drain())
+        self.assertEqual(button.inner_text(), "Lancer")
+        button.click()
+        dispatch("action")
+        self.assertEqual(lua.globals().source, "menu")
+
+    def test_action_button_uses_value_then_caption_then_localized_open(self):
+        page = self.open_page("ru")
+        page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/mods.css"].decode())
+        action = dict(id="sample/run",mod="sample",label="Loadout",page="Sample",available=True)
+        def update(**fields):
+            page.evaluate("a => ckModsUpdate({initialMod:'sample',actions:[a],preferences:[]})", dict(action,**fields))
+        button = page.locator('[id="action-sample/run"]')
+        hint = page.locator(".row:has(.action-button) .hint")
+        update()
+        self.assertEqual(button.inner_text(),"Открыть")
+        self.assertEqual(hint.count(),0)
+        update(buttonLabel="Run",value="Preset 1")
+        self.assertEqual(button.inner_text(),"Preset 1")
+        self.assertEqual(hint.inner_text(),"Нажмите, чтобы изменить значение.")
+        update(buttonLabel="Run",value=None)
+        self.assertEqual(button.inner_text(),"Run")
+        self.assertEqual(hint.count(),0)
+        update(buttonLabel="Run",available=False)
+        self.assertTrue(button.is_disabled())
+        self.assertEqual(hint.count(),1)
+        text = "<b>Run</b>" + "W"*150
+        update(buttonLabel=text)
+        self.assertEqual(button.text_content(),text)
+        self.assertEqual(button.locator("b").count(),0)
+        for width in (1280, 800):
+            page.set_viewport_size(dict(width=width,height=720))
+            self.assertTrue(button.evaluate("b=>b.scrollWidth<=b.clientWidth && b.offsetWidth<=b.parentElement.clientWidth"))
+
+    def test_gameplay_action_with_a_custom_label_uses_run_prompts_with_drafts(self):
+        page = self.open_page("en")
+        action = dict(id="sample/run",mod="sample",label="Run loadout",page="Sample",available=True,
+                      gameplay=True,buttonLabel="Run")
+        group = dict(id="sample/view",mod="sample",label="Sample",status="ready",version="1.2.3",
+                     fields=[dict(id="sample/view/test",label="My setting",type="boolean",value=True,defaultValue=True)])
+        page.evaluate("m => ckModsUpdate(m)",dict(initialMod="sample",actions=[action],preferences=[group]))
+        page.get_by_role("switch",name="My setting").click()
+        run = page.get_by_role("button",name="Run",exact=True)
+        run.click()
+        self.assertEqual(page.locator("#message-title").inner_text(),"Run this action with edited settings?")
+        self.assertEqual(page.locator("#message .message-body").inner_text(),"Run loadout")
+        page.get_by_role("button",name="Apply and run").click()
+        self.assertIn("|applyAction||sample/run;sample/view/test:1.2.3:false",unquote(page.title()))
+        page.evaluate("ckModsResult(1,false,'')")
+        run.click()
+        page.get_by_role("button",name="Discard and run").click()
+        self.assertIn("|action|sample/run|",unquote(page.title()))
+
     def test_gameplay_action_offers_apply_discard_and_stay_with_drafts(self):
         page = self.open_page("en")
         action = dict(id="sample/open",mod="sample",label="Open paint window",page="Sample",available=True,gameplay=True)

@@ -346,17 +346,19 @@
       };
       return;
     }
-    const control = button(action.value ?? ckText("Open"), "button", id, () => {
+    const caption = action.value ?? action.buttonLabel ?? ckText("Open");
+    const control = button(caption, "button action-button", id, () => {
       if (!action.gameplay || !drafts.size) return send("action",action.id);
       const dialog = byId("message");
-      byId("message-title").textContent = ckText("Open with edited settings?");
+      const custom = action.buttonLabel != null;
+      byId("message-title").textContent = custom ? ckText("Run this action with edited settings?") : ckText("Open with edited settings?");
       dialog.querySelector(".message-body").textContent=action.label;
-      const apply=button(ckText("Apply and open"),"button primary",null,()=>{
+      const apply=button(custom ? ckText("Apply and run") : ckText("Apply and open"),"button primary",null,()=>{
         dialog.close();send("applyAction","",action.id+";"+serialize());
       });
       apply.disabled=hasInvalidDraft() || availableDrafts().length !== drafts.size;
       dialog.querySelector(".dialog-actions").replaceChildren(apply,
-        button(ckText("Discard and open"),"button",null,()=>{dialog.close();send("action",action.id);}),
+        button(custom ? ckText("Discard and run") : ckText("Discard and open"),"button",null,()=>{dialog.close();send("action",action.id);}),
         button(ckText("Stay"),"button",null,()=>dialog.close()));
       dialog.showModal();
     });
@@ -1010,7 +1012,7 @@
     const preview = cache && drafts.get(cache.field)?.target === cache.language &&
       cache.groups.every(group => data.preferences.some(live => live.id === group.id && live.version === group.version)) ? cache : null;
     const actions = data.actions.filter(action => action.mod === mod.id).map(action =>
-      preview?.actions[action.id] ? {...action,label:preview.actions[action.id]} : action);
+      preview?.actions[action.id] ? {...action,...preview.actions[action.id]} : action);
     const visibleActions = actions.filter(action => fieldTags(action).every(tag => data.visibility?.[tag]));
     const keys = visibleActions.filter(action => action.keyVisible);
     modId = mod.id;

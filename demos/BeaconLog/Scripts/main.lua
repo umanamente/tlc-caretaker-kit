@@ -25,7 +25,7 @@ end
 
 local count = 0
 local report = assert(mod.actions.register("report", {
-    label = text:key("report"), context = "any",
+    label = text:key("report"), buttonLabel = text:key("reportButton"), context = "any",
     run = function(event)
         count = count + 1
         local range = showRange == nil and "unavailable" or (showRange and radius .. "m" or "hidden")

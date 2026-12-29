@@ -4,8 +4,9 @@
 -- Caretaker Kit SDK client for UE4SS mods in The Last Caretaker.
 -- Ship this file and the MIT license with your mod, under Scripts/<your_module>/vendor/.
 -- Require that copy from main.lua and call client.connect with your mod ID and version.
--- The returned handle registers actions, shortcuts, settings and menu entries. This module
--- runs the handlers in your mod's Lua state and exchanges descriptions with an installed Kit
+-- The returned handle registers actions, shortcuts, settings and menu entries.
+-- For Mod Settings, actions accept buttonLabel as plain text or a live localization key.
+-- This module runs handlers in your mod's Lua state and exchanges descriptions with an installed Kit
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
 -- Documentation: SDK/README.md and docs/developers/ in the developer archive.
 
@@ -18,8 +19,10 @@ local SCOPED_SETTINGS = "settings.1.scoped"
 local FIELD_SETTINGS = "settings.2.fields"
 local PAUSE_SETTINGS = "settings.2.pausePolling"
 local SLIDER_INPUT = "settings.2.sliderInput"
+local BUTTON_LABELS = "ui.1.buttonLabels"
 local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,ui.1.modCategories,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
     .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS .. "," .. SLIDER_INPUT
+    .. "," .. BUTTON_LABELS
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
 local MAX_ACTIONS = 24
@@ -48,6 +51,13 @@ local function label(value)
     -- Windows character classes operate on individual bytes, including UTF-8 continuation bytes.
     for _, cp in utf8.codes(value) do if cp < 32 or (cp >= 127 and cp <= 159) then return end end
     return value
+end
+
+-- A broken translation must not interrupt publication or leave a blank button.
+local function buttonLabel(value)
+    if value == nil then return end
+    local ok, text = pcall(label, value)
+    if ok and text and text:find("[^ ]") then return text end
 end
 
 local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -1422,7 +1432,7 @@ Client._wire = { localProfile = localProfile, localLocation = localLocation, rea
     recordCodec = recordCodec, maxBytes = MAX_RECORD,
     -- Read the host's comma-separated button IDs as a set, using the maximum size of a full action page.
     pageButtons = function(ids) return words(ids, MAX_ACTIONS * (MAX_ID_BYTES + 1) - 1) end,
-    live = live, words = words, chord = chord, label = label, identifier = identifier,
+    live = live, words = words, chord = chord, label = label, buttonLabel = buttonLabel, identifier = identifier,
     controllerChord = controllerChord, version = version, protocols = PROTOCOLS, quickStyle = quickStyle, rowImage = rowImage,
     presetIcon = presetIcon, modIconSource = modIconSource,
     features = FEATURES .. "," .. CONTROLLER_KEYS, timeout = TIMEOUT, jsonValue = Preferences.jsonValue }
@@ -2003,6 +2013,10 @@ local function publish(state, target)
         requested["actions.1.register"] = true
         if binding then requested["bindings.1.route"] = true end
         if action.readValue then requested["ui.1.providerValues"] = true end
+        if action.buttonLabel then
+            requested[BUTTON_LABELS] = true
+            fields["b." .. id] = buttonLabel(action.buttonLabel)
+        end
         if action.quick ~= nil then requested["quickMenu.1.offer"] = true end
         if action.quickStyle and next(action.quickStyle) then requested["quickMenu.1.appearance"] = true end
         fields["a." .. id] = encode({ label = label(action.title) or action.label, tags = action.tags ~= "" and action.tags or nil, context = action.context, gen = action.gen,
@@ -2064,6 +2078,11 @@ local function publish(state, target)
     end
     local fieldKey = "client/" .. state.id
     local published = write(fieldKey, fields)
+    if not published and requested[BUTTON_LABELS] then
+        -- Keep registrations and routes intact when extra translations exceed the record limit.
+        for id in pairs(state.actions) do fields["b." .. id] = nil end
+        published = write(fieldKey, fields)
+    end
     if not published and (fields.requested or fields.modName) then
         -- Optional names and diagnostics cannot displace registrations near the wire size limit.
         fields.requested, fields.modName = nil, nil
@@ -2181,7 +2200,10 @@ local function previewLanguage(state, group, command)
             if not packet or not emit(id, key, packet) then return false end
         end
         local actions = {}
-        for id, action in pairs(state.actions) do actions["a." .. id] = label(action.title) or action.label end
+        for id, action in pairs(state.actions) do
+            actions["a." .. id] = label(action.title) or action.label
+            if state.features[BUTTON_LABELS] then actions["b." .. id] = buttonLabel(action.buttonLabel) end
+        end
         return emit(loc.group, "preview-actions/" .. state.id, actions)
     end)
     loc.previewCode = nil
@@ -2659,13 +2681,16 @@ function Client.connect(options)
 
     -- Register or replace an action by stable local ID.
     -- Supply a label and run(event).
-    -- Optional fields are context, canRun, readValue and ownsInput.
+    -- Optional fields are context, canRun, readValue, buttonLabel, ownsInput and tags.
+    -- Mod Settings shows a valid readValue() first, then buttonLabel (string or L:key), then Open.
+    -- Only a value from readValue() adds the change-value hint. Other surfaces keep the action label.
     -- Read event.source, event.actionId and, for a host-routed action, event.session in the handler.
     -- Use the returned handle in bindings, pages and wheel offers. Invalid declarations return nil, reason.
     function mod.actions.register(actionIdValue, spec)
         if not state.active or not identifier(actionIdValue) or type(spec) ~= "table" or not label(spec.label)
             or type(spec.run) ~= "function" or (spec.canRun ~= nil and type(spec.canRun) ~= "function")
             or (spec.readValue ~= nil and type(spec.readValue) ~= "function")
+            or (spec.buttonLabel ~= nil and not buttonLabel(spec.buttonLabel))
             or (spec.ownsInput ~= nil and type(spec.ownsInput) ~= "function")
             or (spec.context and spec.context ~= "any" and spec.context ~= "gameplay") then
             return nil, "invalid_action"
@@ -2677,7 +2702,7 @@ function Client.connect(options)
         if not tagsText(spec.tags) then return nil, "invalid_action" end
         local item = { id = actionIdValue, tags = tagsText(spec.tags), gen = tostring(nextGeneration), label = label(spec.label), title = spec.label,
             context = spec.context or "gameplay", run = spec.run, canRun = spec.canRun,
-            readValue = spec.readValue, ownsInput = spec.ownsInput }
+            readValue = spec.readValue, buttonLabel = spec.buttonLabel, ownsInput = spec.ownsInput }
         state.actions[actionIdValue] = item
         -- Discard the matching shortcut when this action's current handle unregisters it.
         return registration(state, state.actions, actionIdValue, item, function() state.bindings[actionIdValue] = nil end)

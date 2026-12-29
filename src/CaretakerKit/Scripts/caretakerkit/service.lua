@@ -146,6 +146,7 @@ local function clientModel(wire, current, id, packet, protocol, features, offere
                 action.quickStyle = style or {}
                 action.quickStyle.text = action.quickStyle.text or initials(action.label)
                 action.value = features["ui.1.providerValues"] and wire.label(action.value) or nil
+                action.buttonLabel = features["ui.1.buttonLabels"] and wire.buttonLabel(packet["b." .. actionId]) or nil
                 if not features["bindings.1.route"] or action.canRoute ~= "1"
                     or action.default ~= wire.chord(action.default) then action.default = nil end
                 entry.actions[actionId] = action
@@ -463,6 +464,10 @@ function Service:previewLanguage(modId, groupId, fieldId, version, language, don
         end
         local actions = self.wire.read("preview-actions/" .. modId)
         if not actions or actions.preview ~= stamp or actions.owner ~= entry.owner then return done("settings_conflict") end
+        for id in pairs(current.actions) do
+            local key = "b." .. id
+            actions[key] = current.features["ui.1.buttonLabels"] and self.wire.buttonLabel(actions[key]) or nil
+        end
         done("ok", groups, actions)
     end
     entry.queue[#entry.queue+1] = {group=groupId,gen=group.gen,revision=group.revision,
