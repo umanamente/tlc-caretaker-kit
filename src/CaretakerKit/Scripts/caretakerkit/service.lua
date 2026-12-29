@@ -146,6 +146,11 @@ local function clientModel(wire, current, id, packet, protocol, features, offere
                 action.quickStyle = style or {}
                 action.quickStyle.text = action.quickStyle.text or initials(action.label)
                 action.value = features["ui.1.providerValues"] and wire.label(action.value) or nil
+                action.buttonLabel = features["ui.1.buttonLabels"] and wire.buttonLabel(packet["b." .. actionId]) or nil
+                action.buttonHint = features["ui.1.buttonHints"] and wire.buttonLabel(packet["h." .. actionId]) or nil
+                action.confirm = features["ui.1.actionConfirmation"] and action.confirm == "1"
+                    and (entry.owner .. "." .. action.gen) or nil
+                action.confirmText = action.confirm and wire.buttonLabel(packet["c." .. actionId]) or nil
                 if not features["bindings.1.route"] or action.canRoute ~= "1"
                     or action.default ~= wire.chord(action.default) then action.default = nil end
                 entry.actions[actionId] = action
@@ -395,7 +400,8 @@ function Service:_grant(entry)
     end
     entry.lastPress = sequence
     local action = entry.actions[press.action or ""]
-    local granted = action and not action.hostSample and action.assigned and action.assigned ~= "" and action.assigned == press.chord
+    local granted = action and not (wire.confirming and wire.confirming())
+        and not action.hostSample and action.assigned and action.assigned ~= "" and action.assigned == press.chord
         and action.gen == press.gen and wire.live(press) and os.time() - tonumber(press.time) < wire.timeout
     wire.write("grant/" .. entry.id, { owner = entry.owner, session = self.session,
         seq = sequence, status = granted and "ok" or "stale_route" })
@@ -408,7 +414,9 @@ function Service:_dispatch(entry)
         local result = wire.read("result/" .. entry.id)
         if result and result.owner == entry.owner and result.session == self.session
             and result.seq == tostring(inflight.seq) and wire.label(result.status) then
-            if inflight.async and result.status == "settings_pending" then
+            if inflight.waitConfirm and result.status == "confirmation_pending" then
+                inflight.confirming = true
+            elseif inflight.async and result.status == "settings_pending" then
                 if not inflight.pending then
                     inflight.pending = true
                     if inflight.progress then pcall(inflight.progress) end
@@ -418,7 +426,8 @@ function Service:_dispatch(entry)
                 finish(inflight, result.status)
             end
         end
-        if entry.inflight and os.time() - inflight.time >= (inflight.pending and SETTINGS_TIMEOUT or wire.timeout) then
+        local limit = inflight.confirming and 15 or (inflight.pending and SETTINGS_TIMEOUT or wire.timeout)
+        if entry.inflight and os.time() - inflight.time >= limit then
             entry.inflight = nil
             finish(inflight, "result_unknown")
         end
@@ -436,7 +445,7 @@ function Service:_dispatch(entry)
     request.seq = self.nextCommand
     if wire.write("command/" .. entry.id, { owner = entry.owner, session = self.session, seq = request.seq,
         action = request.action, group = request.group, revision = request.revision, changes = request.changes,
-        gen = request.gen, source = request.source, time = request.time, choice = request.choice,
+        gen = request.gen, source = request.source, time = request.time, choice = request.choice, confirmed = request.confirmed,
         preview = request.preview, refresh = request.refresh }) then
         entry.inflight = request
     else
@@ -463,6 +472,12 @@ function Service:previewLanguage(modId, groupId, fieldId, version, language, don
         end
         local actions = self.wire.read("preview-actions/" .. modId)
         if not actions or actions.preview ~= stamp or actions.owner ~= entry.owner then return done("settings_conflict") end
+        for id, action in pairs(current.actions) do
+            local b, h, c = "b." .. id, "h." .. id, "c." .. id
+            actions[b] = current.features["ui.1.buttonLabels"] and self.wire.buttonLabel(actions[b]) or nil
+            actions[h] = current.features["ui.1.buttonHints"] and self.wire.buttonLabel(actions[h]) or nil
+            actions[c] = action.confirm and self.wire.buttonLabel(actions[c]) or nil
+        end
         done("ok", groups, actions)
     end
     entry.queue[#entry.queue+1] = {group=groupId,gen=group.gen,revision=group.revision,
@@ -512,12 +527,17 @@ function Service:applySettings(modId, groupId, owner, generation, revision, chan
     return true
 end
 
-function Service:invoke(id, done, source)
+function Service:invoke(id, done, source, confirmed)
     local action = self.actions[id]
     if not action or self.loading then return nil, "action_unavailable" end
+    if self.wire.confirming and self.wire.confirming() then return nil, "confirmation_busy" end
+    source = source or "menu"
+    if source == "menu" and confirmed ~= action.confirm then return nil, "confirmation_required" end
     local queue = action.client.queue
+    if action.client.inflight and action.client.inflight.waitConfirm then return nil, "confirmation_busy" end
     if #queue >= 16 then return nil, "queue_full" end
-    queue[#queue + 1] = { action = action.id, gen = action.gen, done = done, time = os.time(), source = source or "menu" }
+    queue[#queue + 1] = { action = action.id, gen = action.gen, done = done, time = os.time(), source = source,
+        confirmed = source == "menu" and confirmed or nil, waitConfirm = source == "quickMenu" and action.confirm }
     return true
 end
 

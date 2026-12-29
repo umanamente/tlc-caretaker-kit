@@ -17,7 +17,13 @@ Hover over a field’s information icon or click it to read the author’s help.
 
 Switches show your selection immediately. **Changed** marks draft edits. **OK** applies them, **Cancel** closes the window and **Revert** discards the pending edits in all sections while keeping the window open. When the value beside a slider has a frame, click it to type an exact number. While a mod saves in the background, the menu displays **Saving…** until the mod confirms.
 
-Mods that supply translations can offer their own language picker. Choosing a language previews the translated form while preserving your other edits. From the pause menu, choosing a gameplay action resumes play and opens the mod’s window. When there are pending edits, choose whether to apply or discard them, or stay in settings.
+Mods that supply translations can offer their own language picker. Choosing a language previews the translated form and action buttons while preserving your other edits.
+
+A button such as **Run** or **Deposit** performs the action named on its row. Older mods may show **Open** for the same command. Choosing a gameplay action from the pause menu resumes play. If you have pending edits, you can apply them before running the action, discard them and run it, or stay in settings.
+
+Some mods change the button label as you play and explain the action below its name. When a mod asks for confirmation, check the question before continuing. **Cancel** or **Stay** leaves the action untouched.
+
+During gameplay, a shortcut or a choice from the quick wheel or list can show a ten-second confirmation. Release the selection control, then press and release **Enter** or gamepad **A** to accept. Press **Esc** or **B** to cancel, or let the timer expire. The game keeps running. The prompt also works with a standalone mod that includes the updated client.
 
 While **Mod Settings** opens, its button shows **Loading…** and the gear turns. Clicking the button again has no effect until the window is ready. If this takes a few seconds, a spinner appears. Choose **Stop** to return to the menu. You can open **Mod Settings** again at any time.
 
@@ -125,3 +131,11 @@ Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settin
 To update, close the game and extract the new player ZIP over the previous installation. Your shortcuts and wheel layout are kept.
 
 To uninstall, close the game and remove the CaretakerKit folder from Mods. That folder stores shortcuts in `bindings.ck` and the wheel layout in `wheel.ck`. Keep copies of these two files if you want to restore those settings later.
+
+### Why does Install CaretakerKit appear after uninstalling?
+
+Other mods can include a small Kit client. If the game cannot find Kit, these clients share one **Install CaretakerKit** button. You can keep playing with standalone mods. There is no need to reinstall the game.
+
+The name below the button identifies the mod showing it. Select that row to see all active Kit mods. **+2** means two more mods are using Kit. Select the row again to close the list. Only **Install CaretakerKit** opens Nexus Mods.
+
+Choose **×** to hide the button and list. Choose **«** to bring them back. The client remembers your choice across menus and restarts in `%LOCALAPPDATA%/CaretakerKit/host/install-notice.json`. If Windows prevents saving, the choice lasts for this game session. If you see only the original button, check for updates to the mods that include the Kit client. One active mod with an updated client is enough.

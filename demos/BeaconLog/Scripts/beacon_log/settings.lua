@@ -7,10 +7,16 @@ function M.register(mod, client, modRoot)
         catalogs = {
             en = { report = "Report beacon status", display = "Display", visible = "Show range",
                 radius = "Range", language = "Language", ["language.auto"] = "Game language",
-                logs = "Logs" },
+                logs = "Logs", reportButton = "Log", logAgain = "Log again",
+                reportHint = "Write the current range to the UE4SS log.",
+                counter = "Report counter", reset = "Reset", resetQuestion = "Start the count over at zero?",
+                counterHint = "Existing log entries stay in the file." },
             ru = { report = "Показать состояние маяка", display = "Отображение", visible = "Показывать дальность",
                 radius = "Дальность", language = "Язык", ["language.auto"] = "Язык игры",
-                logs = "Журналы" },
+                logs = "Журналы", reportButton = "Записать в журнал", logAgain = "Записать ещё раз",
+                reportHint = "Записать текущую дальность в журнал UE4SS.",
+                counter = "Счётчик отчётов", reset = "Сбросить", resetQuestion = "Начать отсчёт с нуля?",
+                counterHint = "Старые записи останутся в журнале." },
         },
         picker = { widget = "segments" },
     }))

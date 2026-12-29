@@ -8,12 +8,18 @@ The developer ZIP contains three installable UE4SS mods under `Mods/`. Each incl
 | Demo Alpha | The `display` group uses the built-in local JSON store. The same mod publishes a catalog icon and a built-in category. [main.lua](../../demos/CaretakerKitDemoAlpha/Scripts/main.lua) | Press Ctrl+Shift+F6 for a numbered log entry. In Mod Settings, edit **Scale**, apply and restart. Reopen the field. |
 | Beacon Log | A complete mod reads and reacts to preferences, offers a shortcut and a wheel action, places itself in a nested category, and disconnects on unload. [Entry point](../../demos/BeaconLog/Scripts/main.lua) · [INI adapter and language catalogs](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) | Press Ctrl+Shift+F10. Edit the range, apply and issue the report again. Switch the mod language to Russian, then back to English. The **Logs** category in the mod list follows it. |
 
+## Try a guarded action
+
+In Beacon Log, **Log** becomes **Log again** after the first report. Its hint explains where the report goes. Select **Reset** on the report counter row. Cancel once, then confirm. The caption returns to **Log** and earlier log entries stay in the file.
+
+In gameplay, try **Ctrl+Shift+F9** with or without Kit. With Kit, add **RST** to a spare quick slot and try the wheel and list. Each route asks for confirmation. Release the selection control, then press and release Enter or A to reset the counter. Press Esc or B to keep it. The next report shows whether the count restarted. [Confirmation behavior](api/actions-register.md#confirmation)
+
 ## Read and write an existing INI
 
 Beacon Log uses `%LOCALAPPDATA%/CaretakerKit/mods/example.beacon-log/config.ini`. On first start it copies the legacy `%LOCALAPPDATA%/CaretakerKit-BeaconLog-example.ini` when available, otherwise it seeds the file from the packaged `config.default.ini`. Its language picker uses the SDK's separate default local store. The public field `showRange` maps to `[Display] ShowRange`. The setter and the Kit editor share one adapter. The report reads the value cached by the `onChanged` callback.
 
 1. In a fresh test profile, copy **before.ini** to the legacy path and run Beacon Log with just UE4SS. Verify that the new user INI matches that file byte for byte. [Initial file](examples/before.ini)
-2. Start the game. Run **Report beacon status**. The log shows `range=35m`. In the English form set **Range** to 50, turn off **Show range**, then press **OK**.
+2. Start the game. Choose **Log** beside **Report beacon status**. The log shows `range=35m`. In the English form set **Range** to 50, turn off **Show range**, then press **OK**.
 3. Compare the saved INI with the expected file. `Yes` becomes `No`, `Radius` becomes `50`, and the inline comment and the unrelated `Units` entry survive. Restart, enable **Show range** and run the report. It now shows `range=50m`. [Expected file after step 2](examples/after.ini)
 
 ## Reuse a storage recipe

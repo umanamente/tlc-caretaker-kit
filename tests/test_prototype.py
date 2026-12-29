@@ -245,6 +245,101 @@ class PrototypeTest(unittest.TestCase):
             if index == 24:
                 self.assertEqual("Last row", action.image.alt)
 
+    def test_action_button_label_works_with_both_generations_of_host_and_client(self):
+        old_sdk = (ARCHIVED_HOST / "CaretakerKitClient.lua").read_text(encoding="utf-8")
+        old_host = (ARCHIVED_HOST / "service.lua").read_text(encoding="utf-8")
+        for sdk, service in ((CLIENT, old_host), (old_sdk, HOST), (CLIENT, HOST)):
+            with self.subTest(current_sdk=sdk == CLIENT, current_host=service == HOST):
+                engine = Engine()
+                lua = engine.sandbox()
+                lua.globals().sdk = lua.execute(sdk)
+                lua.execute('''
+                    mod = assert(sdk.connect({modId="sample", modVersion="1.0.0"}))
+                    calls = 0
+                    handle = assert(mod.actions.register("run", {
+                        label="Run loadout", buttonLabel="Run", context="any",
+                        run=function(event) calls=calls+1; last=event.source end
+                    }))
+                    assert(mod.ui.registerPage("main", {label="Sample", buttons={handle}}))
+                    assert(mod.actions.invoke(handle))
+                    assert(calls==1 and last=="local")
+                ''')
+                engine.ticks()
+                host = engine.host(source=service, sdk=old_sdk if service == old_host else CLIENT,
+                                   features="actions.1.register,ui.1.registerPage" +
+                                   (",ui.1.buttonLabels" if service == HOST else ""))
+                engine.ticks()
+                supported = sdk == CLIENT and service == HOST
+                self.assertEqual(lua.eval('(mod:supports("ui",1,"buttonLabels"))'), supported)
+                action = host.eval('service.actions["sample/run"]')
+                self.assertEqual(action.buttonLabel, "Run" if supported else None)
+                self.assertEqual((action.label, action.value, action.page), ("Run loadout", None, "Sample"))
+                host.execute('assert(service:invoke("sample/run",function(result) receipt=result end,"menu"))')
+                engine.ticks()
+                self.assertEqual(host.globals().receipt, "ok")
+                lua.execute('assert(calls==2 and last=="menu")')
+
+    def test_button_label_validation_and_read_value_are_independent(self):
+        host = self.engine.host(features="actions.1.register,ui.1.buttonLabels,ui.1.providerValues,"
+                                         "quickMenu.1.offer,quickMenu.1.appearance")
+        lua = self.engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute(r'''
+            mod = assert(sdk.connect({modId="sample",modVersion="1.0.0"}))
+            local function declare(caption)
+                return mod.actions.register("cycle", {label="Next preset", buttonLabel=caption,
+                    readValue=function() return value end, run=function() end})
+            end
+            local action = assert(declare({fallback=string.rep("Я",80)}))
+            for _,bad in ipairs({false,123,{},"","   ","\255","a\nb",string.rep("Я",81),function() end,
+                                 {resolve=function() error("bad translation") end}}) do
+                local handle, reason = declare(bad)
+                assert(not handle and reason=="invalid_action")
+            end
+            assert(mod.quickMenu.offer(action,{text="NEXT"}))
+            value="Preset 2"
+        ''')
+        self.engine.ticks()
+        host.execute('''
+            local action = service.actions["sample/cycle"]
+            assert(action.client.requested["ui.1.buttonLabels"] and action.client.requested["ui.1.providerValues"])
+            assert(action.buttonLabel==string.rep("Я",80) and action.value=="Preset 2")
+            assert(action.label=="Next preset" and action.quickStyle.text=="NEXT")
+        ''')
+        lua.execute('value=""')
+        self.engine.now += 1
+        self.engine.ticks()
+        host.execute('local a=service.actions["sample/cycle"]; assert(not a.value and a.buttonLabel==string.rep("Я",80))')
+        lua.execute('assert(mod.actions.register("cycle",{label="Next preset",run=function() end}))')
+        self.engine.ticks()
+        host.execute('assert(not service.actions["sample/cycle"].buttonLabel)')
+
+    def test_optional_captions_cannot_displace_actions_at_the_shared_record_limit(self):
+        host = self.engine.host(features="actions.1.register,ui.1.buttonLabels,ui.1.buttonHints,ui.1.actionConfirmation")
+        lua = self.engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute('''
+            mod = assert(sdk.connect({modId="large",modVersion="1.0.0"}))
+            local tags = {}
+            for i=1,18 do tags[i]=string.rep("t",62)..i end
+            for i=1,24 do
+                assert(mod.actions.register("a"..i,{label="Task "..i,tags=tags,
+                    buttonLabel=string.rep("R",160),buttonHint=string.rep("H",160),
+                    confirm=string.rep("Q",160),run=function() end}))
+            end
+        ''')
+        self.engine.ticks()
+        host.execute('''
+            assert(#service.actionOrder==24)
+            for _,id in ipairs(service.actionOrder) do
+                local action = service.actions[id]
+                assert(not action.buttonLabel and not action.buttonHint and not action.confirmText)
+                assert(action.confirm)
+                local ok, reason = service:invoke(id, nil, "menu")
+                assert(not ok and reason == "confirmation_required")
+            end
+        ''')
+
     def test_quick_menu_and_external_value_share_the_owners_action(self):
         host = self.engine.host(features="actions.1.register,ui.1.registerPage,ui.1.providerValues,quickMenu.1.offer")
         lua = self.engine.sandbox()

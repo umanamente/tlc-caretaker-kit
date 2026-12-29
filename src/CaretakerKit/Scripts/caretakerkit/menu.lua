@@ -419,14 +419,15 @@ function Menu:_rows(state, focusId)
 end
 
 -- Use the same VoyageFocusableButtonWidget as the player's Continue command.
-function Menu:openFromPause(state, action)
+function Menu:openFromPause(state, action, confirmed)
+    if confirmed ~= action.confirm then return nil, "action_unavailable" end
     if self.onResume or state.name ~= "pause" or not screenActive(state) or not valid(state.pc.Pawn) then
         return nil, "action_unavailable"
     end
     local button = state.screen.ContinueBtn
     if not valid(button) or not button:IsA("/Script/Voyage.VoyageFocusableButtonWidget")
         or not visible(button) or not button:GetIsEnabled() then return nil, "action_unavailable" end
-    local pending = {id=action.fullId, owner=action.client.owner, gen=action.gen,
+    local pending = {id=action.fullId, owner=action.client.owner, gen=action.gen, confirmed=confirmed,
         pc=state.pc:GetAddress(), pawn=state.pc.Pawn:GetAddress(), expires=os.time()+6}
     local ok, clicked = pcall(function() return button:Click() end)
     if not ok or not clicked then return nil, "action_unavailable" end
@@ -448,7 +449,8 @@ function Menu:resume()
     local gameplay = StaticFindObject("/Script/Engine.Default__GameplayStatics")
     if valid(gameplay) and not gameplay:IsGamePaused(pc) and not pc.bShowMouseCursor then
         self.onResume = nil
-        self.service:invoke(pending.id, function(result) self.log(pending.id .. " resume result: " .. result) end)
+        self.service:invoke(pending.id, function(result) self.log(pending.id .. " resume result: " .. result) end,
+            "menu", pending.confirmed)
     end
 end
 
