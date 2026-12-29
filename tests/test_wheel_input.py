@@ -383,6 +383,15 @@ class WheelInputTest(unittest.TestCase):
             assert(#calls == 1 and menu.wheelState)
         """)
 
+    def test_replaced_action_cannot_take_over_a_pending_wheel_click(self):
+        self.lua.execute("""
+            service.actions.east = {quick=true,gen="1",client={owner="3"},confirm="3.1"}
+            open(); aimEast(); surfaceDown=true; tick()
+            service.actions.east = {quick=true,gen="2",client={owner="3"}}
+            surfaceDown=false; upFrames(); tick()
+            assert(#calls==0)
+        """)
+
     def test_mouse_down_and_up_are_consumed_before_the_pinned_action_runs(self):
         self.lua.execute("""
             open(); aimEast()

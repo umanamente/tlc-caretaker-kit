@@ -46,6 +46,19 @@ What to keep in mind:
 
 [`mod.actions.register`](api/actions-register.md) · [`mod.bindings.register`](api/bindings-register.md)
 
+## Give a command its own button caption
+
+If you used `readValue` only to change **Open** to a verb, replace it in the action registration. Keep the action ID and handler. The change-value hint disappears. A genuine setting can keep its `readValue` callback and its hint.
+
+```diff
+-    readValue = function() return "Run" end,
++    buttonLabel = "Run",
+```
+
+For a translated verb, use `buttonLabel = L:key("run", "Run")`. Update the embedded SDK and the player's Kit to see the caption. Existing versions still run the command and show **Open** when no value is supplied. [Caption priority and compatibility](api/actions-register.md#button-captions)
+
+Use `readButtonLabel` if the verb depends on the current state. You can keep `buttonLabel` as its fallback and supply an independent `buttonHint`. Before relying on [confirmation](api/actions-register.md#confirmation), replace the client inside the mod. Installing only a new host leaves an old client free to ignore `confirm`.
+
 ## Keep the existing settings
 
 Pick the row that matches how your mod stores settings today.

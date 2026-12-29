@@ -2,6 +2,8 @@
 
 Offers an existing action for a slot of the quick-action wheel. [API index](../api.md)
 
+For a [guarded action](actions-register.md#confirmation), the wheel or list closes before the SDK asks for a fresh confirmation. Button captions and hints belong to Mod Settings. The slot still uses its own appearance.
+
 `ref` is a local action ID or the current action registration. Returns `true` or `nil, "invalid_offer"` / `"invalid_offer_style"`. All options are optional.
 
 | Option | Contract |

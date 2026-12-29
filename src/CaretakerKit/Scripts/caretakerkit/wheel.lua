@@ -385,14 +385,18 @@ end
 function Wheel:_waitForUp(state, name, id, reason, keepOpen)
     -- Snapshot the choice on press. Keep the input context and mouse capture
     -- until release has also passed through Slate and Enhanced Input.
+    local action = id and self.service.actions[id]
     state.pending = { name = name, id = id, index = state.selected, reason = reason,
+        gen = action and action.gen, owner = action and action.client and action.client.owner,
         upFrames = 0, keepOpen = keepOpen, sawHeld = holding(state, name) }
     if not keepOpen then state.view.root:SetRenderOpacity(0) end
 end
 
 function Wheel:_drain(state, freshPress, mouseUp)
     local pending = state.pending
-    if pending.id and quickActionAt(self.service, state, pending.index) ~= pending.id then
+    local action = pending.id and self.service.actions[pending.id]
+    if pending.id and (not action or quickActionAt(self.service, state, pending.index) ~= pending.id
+        or pending.gen ~= action.gen or pending.owner ~= (action.client and action.client.owner)) then
         pending.id, pending.keepOpen = nil, true
         if pending.name == "LeftMouseButton" then state.mouseEchoFrames = mouseUp and 0 or 3 end
         state.view.root:SetRenderOpacity(1)
@@ -604,6 +608,8 @@ function Wheel:pump()
     self.wasDown, self.wasPulse = down, pulse
     if not admitted or not (down or pulse) or not (edge or pressed and chord == "F1")
         or not openingMatches(pc, chord, required, pulse and not down) then return end
+    local wire = self.service.wire
+    if wire and wire.confirming and wire.confirming() then return end
     if chord ~= "F1" and KeyInput.nativeKeys(pc, name)[name] then
         if self.nativeConflict ~= chord then self.log("quick menu shortcut now used by game: " .. chord) end
         self.nativeConflict = chord

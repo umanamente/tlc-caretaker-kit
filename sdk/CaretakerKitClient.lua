@@ -4,8 +4,9 @@
 -- Caretaker Kit SDK client for UE4SS mods in The Last Caretaker.
 -- Ship this file and the MIT license with your mod, under Scripts/<your_module>/vendor/.
 -- Require that copy from main.lua and call client.connect with your mod ID and version.
--- The returned handle registers actions, shortcuts, settings and menu entries. This module
--- runs the handlers in your mod's Lua state and exchanges descriptions with an installed Kit
+-- The returned handle registers actions, shortcuts, settings and menu entries.
+-- Actions support live buttonLabel, readButtonLabel(), buttonHint and confirm prompts.
+-- This module runs handlers in your mod's Lua state and exchanges descriptions with an installed Kit
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
 -- Without the host, connected clients share a collapsible install button and its local preference.
 -- Documentation: SDK/README.md and docs/developers/ in the developer archive.
@@ -19,8 +20,11 @@ local SCOPED_SETTINGS = "settings.1.scoped"
 local FIELD_SETTINGS = "settings.2.fields"
 local PAUSE_SETTINGS = "settings.2.pausePolling"
 local SLIDER_INPUT = "settings.2.sliderInput"
+local BUTTON_LABELS = "ui.1.buttonLabels"
+local BUTTON_HINTS, CONFIRM = "ui.1.buttonHints", "ui.1.actionConfirmation"
 local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,ui.1.modCategories,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
     .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS .. "," .. SLIDER_INPUT
+    .. "," .. BUTTON_LABELS .. "," .. BUTTON_HINTS .. "," .. CONFIRM
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
 local MAX_ACTIONS = 24
@@ -49,6 +53,13 @@ local function label(value)
     -- Windows character classes operate on individual bytes, including UTF-8 continuation bytes.
     for _, cp in utf8.codes(value) do if cp < 32 or (cp >= 127 and cp <= 159) then return end end
     return value
+end
+
+-- A broken translation must not interrupt publication or leave a blank button.
+local function buttonLabel(value)
+    if value == nil then return end
+    local ok, text = pcall(label, value)
+    if ok and text and text:find("[^ ]") then return text end
 end
 
 local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -1425,7 +1436,7 @@ Client._wire = { localProfile = localProfile, localLocation = localLocation, rea
     recordCodec = recordCodec, maxBytes = MAX_RECORD,
     -- Read the host's comma-separated button IDs as a set, using the maximum size of a full action page.
     pageButtons = function(ids) return words(ids, MAX_ACTIONS * (MAX_ID_BYTES + 1) - 1) end,
-    live = live, words = words, chord = chord, label = label, identifier = identifier,
+    live = live, words = words, chord = chord, label = label, buttonLabel = buttonLabel, identifier = identifier,
     controllerChord = controllerChord, version = version, protocols = PROTOCOLS, quickStyle = quickStyle, rowImage = rowImage,
     presetIcon = presetIcon, modIconSource = modIconSource,
     features = FEATURES .. "," .. CONTROLLER_KEYS, timeout = TIMEOUT, jsonValue = Preferences.jsonValue }
@@ -1980,13 +1991,175 @@ local function log(state, message)
     print("[CaretakerKitClient " .. state.id .. "] " .. message .. "\n")
 end
 
+-- Construct an Unreal FKey from its engine name for controller input queries.
+local function nativeKey(name)
+    return { KeyName = FName(name, EFindName.FNAME_Find) }
+end
+
+-- A confirmation started from gameplay belongs to the embedded SDK. Even a standalone
+-- shortcut or a command sent by an earlier host must pass through the same guard.
+local Confirmation = { key = "action-confirmation", seconds = 10 }
+function Client._wire.confirming()
+    return Confirmation.active ~= nil or live(read(Confirmation.key))
+end
+
+local confirmKeys = {
+    en={"Confirm","Cancel"}, de={"Bestätigen","Abbrechen"}, ["es-ES"]={"Confirmar","Cancelar"},
+    fi={"Vahvista","Peruuta"}, fr={"Confirmer","Annuler"}, it={"Conferma","Annulla"},
+    ja={"確認","キャンセル"}, pl={"Potwierdź","Anuluj"}, ["pt-BR"]={"Confirmar","Cancelar"},
+    ru={"Подтвердить","Отмена"}, ["sv-FI"]={"Bekräfta","Avbryt"}, uk={"Підтвердити","Скасувати"},
+    ["zh-Hans"]={"确认","取消"},
+}
+confirmKeys["es-419"] = confirmKeys["es-ES"]
+
+-- Reuse the game's empty HUD widget and the wheel's input blocking pattern.
+-- No cursor, focus or pause changes need to be undone on cancellation.
+function Confirmation.show(p)
+    local pc = p.pc
+    local host = Entry.viewportHost(StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary"), pc)
+    p.host, p.tree, p.serial = host, host.WidgetTree, 0
+    local border = noticeWidget(p, p, "Border")
+    Entry.rounded(border.Background, noticeFace, 10, noticeFrame, 2)
+    border:SetPadding({Left=24, Right=24, Top=16, Bottom=16})
+    local panel = noticeWidget(p, p, "VerticalBox")
+    border:SetContent(panel)
+    panel.Slot:SetVerticalAlignment(2)
+    local function line(text, size, color)
+        local node = noticeWidget(p, p, "TextBlock")
+        local font = node.Font
+        font.Size = size
+        node:SetFont(font)
+        node:SetJustification(1)
+        node:SetAutoWrapText(true)
+        node:SetColorAndOpacity(Entry.slateColor(color))
+        node:SetText(FText(text))
+        panel:AddChild(node):SetPadding({Left=0, Right=0, Top=5, Bottom=5})
+        return node
+    end
+    line(p.title, 18, noticeText)
+    if p.question then line(p.question, 16, noticeAccent) end
+    local keys = confirmKeys[Entry.resolveLanguage(Entry.gameLanguage())] or confirmKeys.en
+    p.legend = "[Enter / A]  " .. keys[1] .. "      [Esc / B]  " .. keys[2] .. "      "
+    p.timer = line(p.legend .. Confirmation.seconds, 14, noticeText)
+    Entry.attach(p.tree.RootWidget, border, 0, 0, 630, 282, center)
+    host:SetVisibility(3)
+    if not Entry.valid(host.InputComponent) then
+        local class = StaticFindObject("/Script/EnhancedInput.EnhancedInputComponent")
+        if not Entry.valid(class) then class = StaticFindObject("/Script/Engine.InputComponent") end
+        host.InputComponent = StaticConstructObject(class, pc, FName("CaretakerKitConfirm_" .. p.owner), EObjectFlags.RF_Transient)
+        assert(Entry.valid(host.InputComponent))
+    end
+    host:SetInputActionPriority(2147483647)
+    host:SetInputActionBlocking(true)
+    host:RegisterInputComponent()
+    host:AddToViewport(9802)
+    assert(host:IsInViewport())
+end
+
+function Confirmation.hide(p)
+    if Entry.valid(p.host) then
+        pcall(function() p.host:UnregisterInputComponent() end)
+        pcall(function() p.host:RemoveFromParent() end)
+    end
+end
+
+function Confirmation.finish(accepted, reason)
+    local p = Confirmation.active
+    if not p then return end
+    Confirmation.active = nil
+    local lease = read(Confirmation.key)
+    if lease and lease.owner == p.owner then write(Confirmation.key) end
+    if type(IsInGameThread) == "function" and not IsInGameThread() and type(ExecuteInGameThread) == "function" then
+        ExecuteInGameThread(function() Confirmation.hide(p) end)
+    else
+        Confirmation.hide(p)
+    end
+    if p.state.active then p.done(accepted, reason or "cancelled") end
+end
+
+function Confirmation.begin(state, action, source, done)
+    local pc = FindFirstOf("VoyagePlayerController")
+    if not contextAllows("gameplay", "quickMenu") or not valid(pc.PlayerInput) then
+        return nil, "confirmation_unavailable"
+    end
+    local now, owner = os.time(), token()
+    if not owner then return nil, "confirmation_unavailable" end
+    local binding = source == "hotkey" and state.bindings[action.id]
+    local p = {state=state, action=action, session=state.session, owner=owner, done=done,
+        command=(source == "quickMenu" or source == "menu") and tostring(state.lastCommand) or nil,
+        title=label(action.title) or action.label, question=buttonLabel(action.confirm),
+        pc=pc, pawn=pc.Pawn:GetAddress(), started=now, updated=now,
+        binding=binding, chord=binding and binding.effective}
+    if not write(Confirmation.key, {owner=owner, time=now}) then return nil, "confirmation_unavailable" end
+    Confirmation.active = p
+    local ok, err = pcall(Confirmation.show, p)
+    if not ok then
+        log(state, "confirmation: " .. tostring(err))
+        p.done = function() end
+        Confirmation.finish(false)
+        return nil, "confirmation_unavailable"
+    end
+    return true, "confirmation_pending"
+end
+
+-- Wait for a neutral frame, then a fresh confirm edge and its release. The
+-- shortcut, wheel release and controller repeat cannot accept their own prompt.
+function Confirmation.sample()
+    local p = Confirmation.active
+    if not p then return end
+    local state, pc, now = p.state, p.pc, os.time()
+    local remaining = p.started + Confirmation.seconds - now
+    local lease = read(Confirmation.key)
+    local player = FindFirstOf("VoyagePlayerController")
+    if loading or not state.active or state.collision or state.session ~= p.session
+        or state.actions[p.action.id] ~= p.action or now < p.started or remaining <= 0
+        or not lease or lease.owner ~= p.owner or not live(lease)
+        or not Entry.valid(p.host) or not p.host:IsInViewport() or not valid(pc) or not valid(pc.Pawn)
+        or not valid(player) or player:GetAddress() ~= pc:GetAddress()
+        or pc.Pawn:GetAddress() ~= p.pawn or not valid(pc.PlayerInput) or pc.bShowMouseCursor
+        or not pc:IsLocalController() or StaticFindObject("/Script/Engine.Default__GameplayStatics"):IsGamePaused(pc)
+        or (p.binding and (state.bindings[p.action.id] ~= p.binding or p.binding.effective ~= p.chord)) then
+        return Confirmation.finish(false)
+    end
+    if now ~= p.updated then
+        if not write(Confirmation.key, {owner=p.owner, time=now}) then return Confirmation.finish(false) end
+        p.updated = now
+        p.timer:SetText(FText(p.legend .. remaining))
+    end
+    local function pressed(name)
+        local key = nativeKey(name)
+        return pc:IsInputKeyDown(key) or pc:WasInputKeyJustPressed(key)
+    end
+    if pressed("Escape") or pressed("Gamepad_FaceButton_Right") or pressed("Tab") then
+        return Confirmation.finish(false)
+    end
+    if pressed("Enter") or pressed("Gamepad_FaceButton_Bottom") then
+        if p.ready then p.accepting = true end
+    elseif p.accepting then
+        -- The host can cancel a queued command before the next client poll.
+        if p.session then
+            local host = read("host")
+            if not live(host) or host.session ~= p.session then return Confirmation.finish(false) end
+        end
+        if p.command then
+            local command = read("command/" .. state.id)
+            if not command or command.seq ~= p.command or command.owner ~= state.owner
+                or command.session ~= p.session or command.gen ~= p.action.gen then return Confirmation.finish(false) end
+        end
+        return Confirmation.finish(true)
+    else
+        p.ready = true
+    end
+end
+
 -- Dispatch an action from the given source.
 -- Check its registration, input context and canRun(event) before calling run(event).
 -- Returns true on success or nil and the reason the action could not run.
-local function invoke(state, action, source, session)
+local function invoke(state, action, source, session, confirmed, reply)
     if not state.active or loading or not action or state.actions[action.id] ~= action then
         return nil, "stale_action"
     end
+    if Client._wire.confirming() then return nil, "confirmation_busy" end
     local ok, allowed = pcall(contextAllows, action.context, source, action.ownsInput)
     if not ok or not allowed then return nil, "input_context_unavailable" end
     local context = { source = source, session = session, actionId = state.id .. "/" .. action.id }
@@ -1994,6 +2167,18 @@ local function invoke(state, action, source, session)
         local checked, available, reason = pcall(action.canRun, context)
         if not checked then log(state, tostring(available)); return nil, "availability_error" end
         if available ~= true then return nil, label(reason) or "action_unavailable" end
+    end
+    if action.confirm and not confirmed then
+        if source == "menu" and state.features[CONFIRM] then return nil, "confirmation_required" end
+        local function finish(accepted, reason)
+            local ran
+            if accepted then ran, reason = invoke(state, action, source, session, true) end
+            if reply then reply(ran and "ok" or reason)
+            elseif not ran and reason ~= "cancelled" then log(state, action.id .. ": " .. tostring(reason)) end
+        end
+        local started, queued, reason = pcall(Confirmation.begin, state, action, source, finish)
+        if not started then return nil, "confirmation_unavailable" end
+        return queued, reason
     end
     local ran, result, reason = pcall(action.run, context)
     if not ran then log(state, tostring(result)); return nil, "handler_error" end
@@ -2009,6 +2194,7 @@ end
 
 -- Queue a shortcut and the current action object so dispatch can detect a later rebind or replacement.
 local function enqueuePress(state, id, name)
+    if Confirmation.active then return end
     if #state.presses < 16 and state.actions[id] then
         state.presses[#state.presses + 1] = { chord = name, id = id, action = state.actions[id] }
     end
@@ -2038,11 +2224,6 @@ local function installPhysical(name)
     if not ok then return nil, "key_registration_failed" end
     physical[name] = true
     return true
-end
-
--- Construct an Unreal FKey from its engine name for controller input queries.
-local function nativeKey(name)
-    return { KeyName = FName(name, EFindName.FNAME_Find) }
 end
 
 -- Sample rebound keys once per frame.
@@ -2223,6 +2404,15 @@ local function clearPreferences(state, groupId)
     end
 end
 
+-- Keep the last sampled reference for language previews. Never poll mod code for a draft.
+local function actionText(fields, id, action)
+    fields["b." .. id] = buttonLabel(action.sampledButton) or buttonLabel(action.buttonLabel)
+    fields["h." .. id] = buttonLabel(action.buttonHint)
+    if action.confirm and action.confirm ~= true then
+        fields["c." .. id] = buttonLabel(action.confirm)
+    end
+end
+
 -- Advertise this mod's declarations, requested features and lease to the target host session.
 -- Write referenced settings and images before publishing the client record that points to them.
 local function publish(state, target)
@@ -2258,12 +2448,17 @@ local function publish(state, target)
         requested["actions.1.register"] = true
         if binding then requested["bindings.1.route"] = true end
         if action.readValue then requested["ui.1.providerValues"] = true end
+        if action.buttonLabel or action.readButtonLabel then requested[BUTTON_LABELS] = true end
+        if action.buttonHint then requested[BUTTON_HINTS] = true end
+        if action.confirm then requested[CONFIRM] = true end
+        actionText(fields, id, action)
         if action.quick ~= nil then requested["quickMenu.1.offer"] = true end
         if action.quickStyle and next(action.quickStyle) then requested["quickMenu.1.appearance"] = true end
         fields["a." .. id] = encode({ label = label(action.title) or action.label, tags = action.tags ~= "" and action.tags or nil, context = action.context, gen = action.gen,
             default = binding and binding.default, show = binding and (binding.show and 1 or 0),
             showGame = binding and (binding.showGame and 1 or 0),
             canRoute = binding and 1, quick = action.quick and 1, value = action.value,
+            confirm = action.confirm and 1 or nil,
             appearance = action.quickStyle and encode(action.quickStyle) })
     end
     for id, page in pairs(state.pages) do
@@ -2319,6 +2514,13 @@ local function publish(state, target)
     end
     local fieldKey = "client/" .. state.id
     local published = write(fieldKey, fields)
+    if not published and (requested[BUTTON_LABELS] or requested[BUTTON_HINTS] or requested[CONFIRM]) then
+        -- Drop optional text under size pressure. The confirmation flag stays on the action.
+        for id in pairs(state.actions) do
+            fields["b." .. id], fields["h." .. id], fields["c." .. id] = nil, nil, nil
+        end
+        published = write(fieldKey, fields)
+    end
     if not published and (fields.requested or fields.modName) then
         -- Optional names and diagnostics cannot displace registrations near the wire size limit.
         fields.requested, fields.modName = nil, nil
@@ -2436,7 +2638,10 @@ local function previewLanguage(state, group, command)
             if not packet or not emit(id, key, packet) then return false end
         end
         local actions = {}
-        for id, action in pairs(state.actions) do actions["a." .. id] = label(action.title) or action.label end
+        for id, action in pairs(state.actions) do
+            actions["a." .. id] = label(action.title) or action.label
+            actionText(actions, id, action)
+        end
         return emit(loc.group, "preview-actions/" .. state.id, actions)
     end)
     loc.previewCode = nil
@@ -2500,16 +2705,25 @@ local function handleCommand(state)
                 reason = "settings_unavailable"
             end
         elseif action and action.gen == command.gen and (source == "menu" or source == "quickMenu") then
-            done, reason = invoke(state, action, source, state.session)
+            local confirmed = source == "menu" and state.features[CONFIRM]
+                and command.confirmed == state.owner .. "." .. action.gen
+            done, reason = invoke(state, action, source, state.session, confirmed, function(status)
+                commandResult(state, command, seq, status)
+            end)
         end
     end
     local status = done == "pending" and "settings_pending" or (done and "ok" or reason or "stale_action")
+    if done and reason == "confirmation_pending" then status = reason end
     commandResult(state, command, seq, status)
 end
 
 -- Resolve a pending shortcut grant, then dispatch the next valid press locally or request the host's grant.
 local function dispatchPresses(state)
     local job = state.inflight
+    if (job or #state.presses > 0) and Client._wire.confirming() then
+        state.presses, state.inflight = {}, nil
+        return
+    end
     if job then
         local reply = read("grant/" .. state.id)
         if reply and reply.session == state.session and reply.owner == state.owner and reply.seq == tostring(job.seq) then
@@ -2562,6 +2776,15 @@ local function poll(state)
         if state.sampled ~= os.time() then
             state.sampled = os.time()
             for _, action in pairs(state.actions) do
+                if action.readButtonLabel then
+                    local ok, ref = pcall(action.readButtonLabel)
+                    local text = ok and buttonLabel(ref) or nil
+                    action.sampledButton = text and ref or nil
+                    if action.lastCaption ~= text then
+                        action.lastCaption = text
+                        state.revision = state.revision + 1
+                    end
+                end
                 if action.readValue then
                     local ok, value = pcall(action.readValue)
                     local current = ok and label(value) or nil
@@ -2601,6 +2824,12 @@ local function poll(state)
     end
 end
 
+function Confirmation.pump()
+    if not Confirmation.active then return end
+    local ok = pcall(Confirmation.sample)
+    if not ok then Confirmation.finish(false, "confirmation_unavailable") end
+end
+
 -- Start one game-thread poller for this client copy.
 -- Also register frame sampling and map-load hooks when UE4SS provides them.
 local function startLoop()
@@ -2608,6 +2837,7 @@ local function startLoop()
     if type(LoopInGameThreadWithDelay) ~= "function" then return nil, "game_thread_unavailable" end
     -- Poll each connected mod independently, log new failures and update this copy's install notice.
     local ok, handle = pcall(LoopInGameThreadWithDelay, POLL_MS, function()
+        if not keyLoop then Confirmation.pump() end
         for _, state in pairs(mods) do
             local ran, err = pcall(poll, state)
             if not ran and state.lastError ~= tostring(err) then
@@ -2623,6 +2853,10 @@ local function startLoop()
     if type(LoopInGameThreadAfterFrames) == "function" then
         -- Sample controller shortcuts each frame and log a sampling error when its text changes.
         local scheduled, frames = pcall(LoopInGameThreadAfterFrames, 1, function()
+            if Confirmation.active then
+                Confirmation.pump()
+                return
+            end
             local ran, err = pcall(sampleChangedKeys)
             if not ran then
                 for _, state in pairs(mods) do
@@ -2640,6 +2874,7 @@ local function startLoop()
         -- remove the notice and refresh scoped groups during the transition.
         RegisterLoadMapPreHook(function()
             loading = true
+            Confirmation.finish(false)
             local stopped, err = pcall(stopNotice)
             if not stopped then reportNoticeError(err) end
             for _, state in pairs(mods) do
@@ -2914,13 +3149,20 @@ function Client.connect(options)
 
     -- Register or replace an action by stable local ID.
     -- Supply a label and run(event).
-    -- Optional fields are context, canRun, readValue and ownsInput.
+    -- Optional fields are context, canRun, readValue, buttonLabel, readButtonLabel, buttonHint,
+    -- confirm, ownsInput and tags. Text accepts a string or L:key. confirm also accepts a boolean.
+    -- A valid readValue() wins over readButtonLabel(), then buttonLabel, then localized Open.
+    -- buttonHint replaces the automatic value hint. Confirmation covers all invocation routes.
     -- Read event.source, event.actionId and, for a host-routed action, event.session in the handler.
     -- Use the returned handle in bindings, pages and wheel offers. Invalid declarations return nil, reason.
     function mod.actions.register(actionIdValue, spec)
         if not state.active or not identifier(actionIdValue) or type(spec) ~= "table" or not label(spec.label)
             or type(spec.run) ~= "function" or (spec.canRun ~= nil and type(spec.canRun) ~= "function")
             or (spec.readValue ~= nil and type(spec.readValue) ~= "function")
+            or (spec.buttonLabel ~= nil and not buttonLabel(spec.buttonLabel))
+            or (spec.readButtonLabel ~= nil and type(spec.readButtonLabel) ~= "function")
+            or (spec.buttonHint ~= nil and not buttonLabel(spec.buttonHint))
+            or (spec.confirm ~= nil and type(spec.confirm) ~= "boolean" and not buttonLabel(spec.confirm))
             or (spec.ownsInput ~= nil and type(spec.ownsInput) ~= "function")
             or (spec.context and spec.context ~= "any" and spec.context ~= "gameplay") then
             return nil, "invalid_action"
@@ -2932,14 +3174,16 @@ function Client.connect(options)
         if not tagsText(spec.tags) then return nil, "invalid_action" end
         local item = { id = actionIdValue, tags = tagsText(spec.tags), gen = tostring(nextGeneration), label = label(spec.label), title = spec.label,
             context = spec.context or "gameplay", run = spec.run, canRun = spec.canRun,
-            readValue = spec.readValue, ownsInput = spec.ownsInput }
+            readValue = spec.readValue, buttonLabel = spec.buttonLabel, readButtonLabel = spec.readButtonLabel,
+            buttonHint = spec.buttonHint, confirm = spec.confirm, ownsInput = spec.ownsInput }
         state.actions[actionIdValue] = item
         -- Discard the matching shortcut when this action's current handle unregisters it.
         return registration(state, state.actions, actionIdValue, item, function() state.bindings[actionIdValue] = nil end)
     end
 
     -- Call mod.actions.invoke(idOrHandle) on the game thread to run the action locally.
-    -- Returns true or nil, reason.
+    -- Returns true or nil, reason. A guarded action returns true, "confirmation_pending"
+    -- when its prompt opens. Its handler runs only after acceptance and a new context check.
     function mod.actions.invoke(ref)
         return invoke(state, state.actions[actionId(state, ref) or ""], "local")
     end
@@ -3128,6 +3372,7 @@ function Client.connect(options)
     function mod:disconnect()
         if not state.active then return end
         state.active, state.status = false, "disconnected"
+        if Confirmation.active and Confirmation.active.state == state then Confirmation.finish(false) end
         clearHost(state)
         mods[id] = nil
         if not next(mods) then

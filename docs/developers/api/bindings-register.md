@@ -2,6 +2,8 @@
 
 Gives an action a default keyboard shortcut that the player can rebind in Kit. [API index](../api.md)
 
+Set [`confirm`](actions-register.md#confirmation) on the action to ask before a shortcut runs it, including in standalone mode.
+
 | `spec` key | Contract |
 |---|---|
 | `default` | Required chord, up to 48 bytes. |

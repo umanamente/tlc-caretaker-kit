@@ -6,6 +6,8 @@ Publishes an ordered page of action buttons in Mod Settings. [API index](../api.
 
 Returns a page registration. Possible failures include `invalid_page`, `page_limit`, `unknown_action`, `invalid_row_image` and `page_images_too_large`. The host can also list actions without a page.
 
+Set [`buttonLabel`](actions-register.md#button-captions) on the action when registering it. The page uses that caption wherever the action appears in Mod Settings.
+
 ```lua
 assert(mod.ui.registerPage("main", {
     label = "My Mod",

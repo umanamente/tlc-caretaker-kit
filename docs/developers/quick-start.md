@@ -87,7 +87,7 @@ Install the packaged `Mods/BeaconLog` in the same way. Its shortcut is **Ctrl+Sh
 4. Restart the game and check that the result is the same.
 5. Turn **Show range** back on, type `40` beside the **Range** slider and confirm. The report prints `range=40m`.
 
-The example also has English and Russian labels and a numeric slider.
+On the **Report beacon status** row, **Log** writes the same report as the shortcut. After the first report the button reads **Log again**. Preview Russian to see **Записать ещё раз**. Choose **Revert** to return to the previous language. [Custom button captions](api/actions-register.md#button-captions)
 
 ## Where to go next
 
