@@ -30,6 +30,16 @@ After bootstrap, a successful push check on the default branch calculates releas
 
 To resume after tags have been pushed, select **resume** on the default branch and supply the existing host tag, for example `v1.0.0`. The workflow checks out that tag, verifies its packages against the recorded hashes, supplies missing assets and verifies existing downloads. A checksum mismatch stops publication. For an offline rehearsal of a host-only release, `package --sdk-archive <original-sdk.zip>` reads a local copy and performs the same origin and digest checks.
 
+## Keeping develop current
+
+After a successful default branch check, **CI and release** records the final commit, including any version or changelog update made by the workflow. The synchronization jobs use that commit even if publishing the archives needs a retry. They run independently of the Nexus upload.
+
+If `develop` is missing, the workflow creates it. If it is behind, the workflow fast-forwards it. If it already contains the release commit, the jobs have nothing to push.
+
+When the branches diverge, **check-develop** runs the tests and all three builds on the merged files with read-only permissions. **sync-develop** verifies the same parent commits and file tree before pushing a merge commit to `develop`. A newer default branch commit supersedes the old run.
+
+If the merge conflicts, check the file list in **check-develop**. Create a branch from the latest `develop`, merge `main` into it, resolve the conflicts and open a PR against `develop`. Use a merge commit to preserve both histories. If `develop` moved during validation, repeat the integration from its new tip and run the checks again.
+
 ## Nexus Mods player file
 
 For the first release, take `CaretakerKit-<hostVersion>-player.zip` from the verified GitHub Release and add it to the Caretaker Kit page as its Main File. The developer SDK, demos and offline guides are available together in the SDK ZIP on GitHub.
