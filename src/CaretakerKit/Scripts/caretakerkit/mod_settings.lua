@@ -245,6 +245,7 @@ function Settings.open(menu, state, canvas)
 end
 
 function Settings:destroy()
+    Hotkeys.cancel(self)
     if self.browser and self.browser:IsValid() then
         if not self.ready then pcall(function() self.browser:LoadURL("about:blank") end) end
         self.browser:RemoveFromParent()
@@ -355,11 +356,21 @@ function Settings:reply(seq, ok, message)
 end
 
 function Settings:sendHotkeys(service)
+    local scan = Hotkeys.active
+    if scan then
+        if self.hotkeyDone ~= scan.done or self.hotkeyTotal ~= scan.total then
+            self.browser:ExecuteJavascript("window.ckHotkeyProgress(" .. scan.done .. "," ..
+                (scan.total or "null") .. ")")
+            self.hotkeyDone, self.hotkeyTotal = scan.done, scan.total
+        end
+        return
+    end
     local snapshot=Hotkeys.snapshot
-    if self.hotkeySnapshot == snapshot and self.hotkeyRunning == Hotkeys.running
+    if self.hotkeyDone == nil and self.hotkeySnapshot == snapshot and self.hotkeyStatus == Hotkeys.status
             and self.hotkeyRevision == service.modelRevision then return end
+    self.hotkeyDone, self.hotkeyTotal = nil, nil
     self.hotkeyRevision = service.modelRevision
-    self.hotkeySnapshot,self.hotkeyRunning=snapshot,Hotkeys.running
+    self.hotkeySnapshot, self.hotkeyStatus = snapshot, Hotkeys.status
     local visible, groups, warnings = {}, {}, {}
     for _,group in ipairs(snapshot and snapshot.mods or {}) do
         local rows = {}
@@ -392,9 +403,10 @@ function Settings:sendHotkeys(service)
         groups[#groups+1] = "["..str(group.name)..",["..table.concat(rows,",").."]]"
     end
     for _,warning in ipairs(snapshot and snapshot.warnings or {}) do warnings[#warnings+1]=str(warning) end
+    local status = Hotkeys.status and "," .. str(Hotkeys.status) or ""
     self.browser:ExecuteJavascript("window.ckExternalHotkeys(["..table.concat(groups,",").."],["..
-        table.concat(warnings,",").."],"..tostring(Hotkeys.running==true)..","..count..","..
-        tostring(self.nativeHotkeys ~= nil)..")")
+        table.concat(warnings,",").."],false,"..count..","..
+        tostring(self.nativeHotkeys ~= nil)..status..")")
 end
 
 local errors = {
@@ -537,13 +549,18 @@ end
 function Settings:command(menu, state, seq, name, id, value)
     local service = menu.service
     if name == "hotkeys" then
-        self.wantsHotkeys=true
-        self.hotkeyRunning=nil
-        self.nativeHotkeys = KeyInput.profileBindings(state.pc)
-        self.openHotkeyWindows = HotkeyContext.openWindows()
-        Hotkeys.request(ui:match("^(.*)/[^/]+$"),id=="refresh")
-        self:sendHotkeys(service)
-        self:complete(menu,state,seq,true,"")
+        self.wantsHotkeys = id ~= "leave"
+        if id == "cancel" or id == "leave" then
+            Hotkeys.cancel(self)
+        else
+            self.hotkeyRevision = nil
+            self.hotkeyDone, self.hotkeyTotal = nil, nil
+            self.nativeHotkeys = KeyInput.profileBindings(state.pc)
+            self.openHotkeyWindows = HotkeyContext.openWindows()
+            Hotkeys.request(ui:match("^(.*)/[^/]+$"), id == "refresh", self)
+        end
+        if self.wantsHotkeys then self:sendHotkeys(service) end
+        self:reply(seq, true, "")
     elseif name == "close" then
         menu:_close(state, true)
     elseif name == "refreshSettings" or name == "pauseSettings" then

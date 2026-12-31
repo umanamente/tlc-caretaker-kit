@@ -2,15 +2,34 @@
 local Context = require("caretakerkit.hotkey_context")
 local Source = {}
 
-local function tokens(source)
+local function tokens(source, checkpoint)
     local values, lines = {}, {}
-    local pos, line = 1, 1
+    local pos, line, nextCheck = 1, 1, 512
+    -- Lua pattern searches cannot yield. Bound each search even when a mod
+    -- contains a single very long string, comment, identifier or whitespace run.
+    local window, offset = "", 0
+    local function findNext(pattern, from)
+        while from <= #source do
+            if from > offset + #window then
+                if checkpoint then checkpoint() end
+                offset = from - 1
+                window = source:sub(from, offset + 8192)
+            end
+            local match = window:find(pattern, from - offset)
+            if match then return offset + match end
+            from = offset + #window + 1
+        end
+    end
     while pos <= #source do
+        if checkpoint and pos >= nextCheck then
+            checkpoint()
+            nextCheck = pos + 512
+        end
         local start = pos
         local ch = source:sub(pos,pos)
         local value
         if ch:match("%s") then
-            pos = source:match("^%s+()",pos)
+            pos = findNext("%S", pos + 1) or #source + 1
         elseif ch == "-" and source:sub(pos,pos+1) == "--" or ch == "[" then
             local comment = ch == "-"
             local equals, content = source:match("^%[(=*)%[()",pos + (comment and 2 or 0))
@@ -18,23 +37,38 @@ local function tokens(source)
                 local _, last = source:find("]"..equals.."]",content,true)
                 pos = (last or #source) + 1
                 if not comment then value = '"…"' end
-            elseif comment then pos = source:find("[\r\n]",pos+2) or #source+1
+            elseif comment then pos = findNext("[\r\n]",pos+2) or #source+1
             else value, pos = ch, pos+1 end
         elseif ch == '"' or ch == "'" then
             pos = pos+1
             while pos <= #source do
-                local stop = source:find("["..ch.."\\]",pos)
+                if checkpoint and pos >= nextCheck then
+                    checkpoint()
+                    nextCheck = pos + 512
+                end
+                local stop = findNext("["..ch.."\\]",pos)
                 if not stop then pos = #source+1; break end
                 if source:sub(stop,stop) == ch then pos = stop+1; break end
                 pos = stop+2
             end
             value = '"'..source:sub(start+1,pos-2)..'"'
         elseif ch:match("[%w_]") then
-            value, pos = source:match("^([%w_]+)()",pos)
+            pos = findNext("[^%w_]", pos + 1) or #source + 1
+            value = source:sub(start, pos - 1)
         else value, pos = ch, pos+1 end
         if value then values[#values+1], lines[#values+1] = value, line end
-        local _, breaks = source:sub(start,pos-1):gsub("\r?\n","")
-        line = line+breaks
+        -- Count newlines in bounded chunks, including long comments and literals.
+        if pos == start + 1 then
+            if ch == "\n" then line = line + 1 end
+        else
+            while start < pos do
+                local last = math.min(start + 8191, pos - 1)
+                local _, breaks = source:sub(start, last):gsub("\n", "")
+                line = line + breaks
+                start = last + 1
+                if checkpoint and start < pos then checkpoint() end
+            end
+        end
     end
     return values, lines
 end
@@ -81,16 +115,18 @@ local function chordAt(t, i, constants)
 end
 
 local registers = {RegisterKeyBind=true,RegisterKeyBindAsync=true}
-function Source.inspect(source, file, mod, rows, clientIds)
-    local t, lines = tokens(source)
+function Source.inspect(source, file, mod, rows, clientIds, checkpoint)
+    local t, lines = tokens(source, checkpoint)
     local constants, writes = {}, {}
     local sdkNames, handles = {}, {}
     -- Resolve only single, unambiguous local assignments; shadowing invalidates the guess.
     for i,name in ipairs(t) do
+        if checkpoint and i % 512 == 0 then checkpoint() end
         if t[i+1] == "=" or t[i-1] == "local" then writes[name]=(writes[name] or 0)+1 end
     end
-    local context = Context.reader(t, mod, file, writes)
+    local context = Context.reader(t, mod, file, writes, checkpoint)
     for i,name in ipairs(t) do
+        if checkpoint and i % 512 == 0 then checkpoint() end
         if t[i-1] == "local" and t[i+1] == "=" and writes[name] == 1 then
             local value, after = keyAt(t,i+2,constants)
             if t[after] == ";" or not t[after] or lines[after] > lines[after-1] then constants[name]=value end
@@ -107,6 +143,7 @@ function Source.inspect(source, file, mod, rows, clientIds)
                 while t[target-1] == "," do target = target-2 end
                 if t[target-1] == "local" then
                     for j=i+3,#t do
+                        if checkpoint and j % 512 == 0 then checkpoint() end
                         if t[j] == "}" or t[j] == "{" then break end
                         if t[j] == "modId" and t[j+1] == "=" then
                             handles[t[target]] = (t[j+2] or ""):match('^"([%w_.-]+)"$')
