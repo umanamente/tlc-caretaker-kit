@@ -147,21 +147,80 @@
     if (page === name) node.setAttribute("aria-current", "page");
     return node;
   }
-  let hotkeyGroups = [], hotkeyWarnings = [], scanningHotkeys = false;
+  let hotkeyGroups = [], hotkeyWarnings = [], hotkeyScan, scanStatus, hasHotkeyResults = false;
   let conflictCount = 0, gameBindingsAvailable = true, showAllMatches = false;
-  window.ckExternalHotkeys = (groups, warnings, scanning, count, hasGameBindings) => {
+  function hotkeyCommand(id) {
+    // Keep navigation and cancellation available while the host acknowledges the command.
+    post({name:"hotkeys", id, encoded:"", quiet:true});
+  }
+  function startHotkeys(id) {
+    if (id === "refresh" || !hasHotkeyResults) hotkeyScan = {done:0, total:null};
+    scanStatus = null;
+    hotkeyCommand(id);
+    render();
+  }
+  function updateHotkeyBar() {
+    const bar = byId("hotkey-progress");
+    if (!bar) return;
+    const {done, total} = hotkeyScan;
+    const label = byId("hotkey-progress-label");
+    if (!total) {
+      label.textContent = ckText("Finding mod files…");
+      bar.removeAttribute("aria-valuenow");
+      return;
+    }
+    const percent = Math.floor(done * 100 / total);
+    label.textContent = ckText("Files checked: {0} of {1}", done, total) + " · " + percent + "%";
+    bar.setAttribute("aria-valuenow", String(percent));
+    bar.firstChild.style.width = percent + "%";
+  }
+  window.ckHotkeyProgress = (done, total) => {
+    if (page !== "external") return;
+    if (!hotkeyScan) {
+      hotkeyScan = {done, total};
+      render();
+    } else {
+      hotkeyScan.done = done;
+      hotkeyScan.total = total;
+      updateHotkeyBar();
+    }
+  };
+  window.ckExternalHotkeys = (groups, warnings, scanning, count, hasGameBindings, status) => {
     hotkeyGroups = groups;
     hotkeyWarnings = warnings;
-    scanningHotkeys = scanning;
+    hotkeyScan = scanning ? {done:0, total:null} : null;
+    if (!scanning && !status) hasHotkeyResults = true;
+    scanStatus = status;
     conflictCount = count;
     gameBindingsAvailable = hasGameBindings;
     if (page === "external") render();
   };
   function externalHotkeys(host, expanded) {
-    const refresh = button(ckText("Refresh"),"button","refresh-hotkeys",() => send("hotkeys","refresh"));
-    refresh.disabled = busy() || scanningHotkeys;
+    if (hotkeyScan) {
+      const panel = element("div","hotkey-scan");
+      const label = element("span");
+      label.id = "hotkey-progress-label";
+      const bar = element("div");
+      bar.id = "hotkey-progress";
+      bar.setAttribute("role","progressbar");
+      bar.setAttribute("aria-labelledby",label.id);
+      bar.append(element("span"));
+      const cancel = button(ckText("Cancel scan"),"button","cancel-hotkeys",() => {
+        hotkeyScan.cancelling = true;
+        cancel.disabled = true;
+        hotkeyCommand("cancel");
+      });
+      cancel.disabled = Boolean(hotkeyScan.cancelling);
+      panel.append(label, bar, cancel);
+      host.append(panel);
+      updateHotkeyBar();
+    }
     const toolbar = element("div","hotkey-toolbar");
-    toolbar.append(refresh);
+    if (!hotkeyScan) {
+      const refresh = button(ckText("Refresh"),"button","refresh-hotkeys",() => startHotkeys("refresh"));
+      refresh.disabled = busy();
+      toolbar.append(refresh);
+    }
     const filter = element("label","hotkey-filter");
     const check = element("input");
     check.type = "checkbox";
@@ -170,20 +229,21 @@
     check.onchange = () => { showAllMatches = check.checked; render(); };
     filter.append(check, document.createTextNode(ckText("Show all matches")));
     toolbar.append(filter);
-    if (hotkeyGroups.length || !scanningHotkeys) {
+    if (hotkeyGroups.length || (!hotkeyScan && !scanStatus)) {
       const count = element("span","hint",ckText("Conflicting shortcuts — {0}", conflictCount));
       count.setAttribute("role","status");
       toolbar.append(count);
     }
-    host.append(toolbar);
-    if (scanningHotkeys) host.append(element("p","hint",ckText("Working…")));
+    if (hotkeyGroups.length || !hotkeyScan) host.append(toolbar);
+    if (scanStatus === "cancelled") host.append(element("p","hint",ckText("Scan cancelled.")));
+    if (scanStatus === "failed") host.append(element("p","hint",ckText("Scan failed. Select Refresh to retry.")));
     if (!gameBindingsAvailable) host.append(element("p","hint",ckText("Game bindings unavailable. Refresh to check again.")));
     if (hotkeyWarnings.length) {
       const report = element("details","availability-details");
       report.append(element("summary","",ckText("Incomplete scan")),element("pre","",hotkeyWarnings.join("\n")));
       host.append(report);
     }
-    if (!scanningHotkeys && !hotkeyGroups.length && !hotkeyWarnings.length) host.append(element("p","hint",ckText("No external hotkeys found.")));
+    if (!hotkeyScan && !scanStatus && !hotkeyGroups.length && !hotkeyWarnings.length) host.append(element("p","hint",ckText("No external hotkeys found.")));
     for (const [name, rows] of hotkeyGroups) {
       let computed;
       host.append(element("h3","preference-heading",name));
@@ -1113,10 +1173,14 @@
   }
   function select(id, nextPage) {
     if (busy() || id === modId && nextPage === page && !revealedField) return;
+    if (page === "external") {
+      hotkeyScan = null;
+      hotkeyCommand("leave");
+    }
     revealedField = null;
     modId = id; page = nextPage;
-    if (nextPage === "external") send("hotkeys");
-    render();
+    if (nextPage === "external") startHotkeys("");
+    else render();
   }
   function close() {
     send("close");

@@ -9,6 +9,21 @@ from test_prototype import Engine
 class ExternalHotkeysTest(unittest.TestCase):
     def setUp(self):
         self.lua = Engine().sandbox()
+        self.lua.execute("""
+            scan = require("caretakerkit.external_hotkeys")
+            function CancelDelayedAction(handle)
+                assert(loops[handle])
+                loops[handle] = false
+                return true
+            end
+            function runScan()
+                for i = 1, 2000 do
+                    if not scan.active then return end
+                    loops[scan.active.handle]()
+                end
+                error("scan failed to finish")
+            end
+        """)
 
     def test_multiline_constants_dynamic_calls_and_non_code(self):
         inspect = self.lua.eval('require("caretakerkit.hotkey_source").inspect')
@@ -30,6 +45,30 @@ if not unrelated_toolkit then RegisterKeyBind(Key.Z, callback) end
                          [("Ctrl+Shift+F9", 5), ("F1", 7), (None, 8), ("Y", 11), ("Z", 12)])
         self.assertEqual(rows[4].fallbackId, "different.id")
         self.assertIsNone(rows[5].fallbackId)
+
+    def test_long_tokens_comments_and_escapes_survive_checkpoints(self):
+        self.lua.execute(r'''
+            local inspect = require("caretakerkit.hotkey_source").inspect
+            local long = string.rep("x", 20000)
+            local data = table.concat({
+                "-- " .. long .. " RegisterKeyBind(Key.X,cb)",
+                "local " .. long .. " = Key.F7",
+                'local s = "' .. long .. '\\"RegisterKeyBind(Key.Z,cb)"',
+                "--[=[" .. long .. "\nRegisterKeyBind(Key.Y,cb)]=]",
+                string.rep(" ", 20000) .. "RegisterKeyBind(" .. long .. ",cb)"
+            }, "\r\n")
+            local rows = {}
+            local worker = coroutine.create(function()
+                inspect(data, "Scripts/test.lua", "Test", rows, {}, coroutine.yield)
+            end)
+            local steps = 0
+            while coroutine.status(worker) ~= "dead" do
+                assert(coroutine.resume(worker))
+                steps = steps + 1
+                assert(steps < 1000)
+            end
+            assert(steps > 10 and #rows == 1 and rows[1].line == 6 and rows[1].key == "F7")
+        ''')
 
     def test_enabled_nested_and_refresh(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,18 +93,114 @@ if not unrelated_toolkit then RegisterKeyBind(Key.Z, callback) end
             self.lua.globals().tree = self.lua.table_from({
                 "Game": {"Binaries": {"Win64": {"ue4ss": directory(root)}}}}, recursive=True)
             self.lua.execute("function IterateGameDirectories() local _,main=coroutine.running(); assert(main); return tree end")
-            self.lua.execute("function LoopAsync(delay,fn) while not fn() do end end")
-            scan = self.lua.eval('require("caretakerkit.external_hotkeys")')[0]
+            scan = self.lua.globals().scan
             ini.write_text("[Hotkeys]\nNetwork=Ctrl+F6\n[Controls]\nNetwork=F2\nChestCopy=None\n")
             scan.request(mods.as_posix(), False)
+            self.assertIsNone(scan.snapshot)
+            self.lua.globals().runScan()
             def read():
                 return {g.name: [r.key for _, r in g.rows.items()] for _, g in scan.snapshot.mods.items()}
             self.assertEqual(read(), {"Marker":["F7"], "OrganizedCaretaker":["Ctrl+F6","F7"]})
             ini.write_text("[Hotkeys]\nNetwork=None\n")
             scan.request(mods.as_posix(), False)
+            self.assertIsNone(scan.active)
             self.assertIn("Ctrl+F6", read()["OrganizedCaretaker"])
             scan.request(mods.as_posix(), True)
+            self.lua.globals().runScan()
             self.assertEqual(read()["OrganizedCaretaker"], ["F7"])
+            self.lua.execute("assert(not loops[1] and not loops[2])")
+
+    def test_file_slicing_cancellation_and_stale_callback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "mods.txt").write_text("Example : 1\n")
+            source = root / "test.lua"
+            source.write_text("local value = 1\n" * 12000 + "RegisterKeyBind(Key.F5, cb)\n")
+            self.lua.globals().root = root.as_posix()
+            self.lua.execute("""
+                local file = {__name="test.lua", __absolute_path=root.."/test.lua"}
+                local scripts = setmetatable({}, {__index=function(_, k)
+                    assert(select(2, coroutine.running()) and k=="__files")
+                    return {file}
+                end})
+                local mods = {__absolute_path=root, Example={__absolute_path=root, Scripts=scripts}}
+                function IterateGameDirectories()
+                    return {Game={Binaries={Win64={ue4ss={__absolute_path=root, Mods=mods}}}}}
+                end
+                local clock = 0
+                os.clock = function() clock=clock+.0006; return clock end
+                local owner = {}
+                local previous = {mods={}, warnings={}}
+                scan.snapshot = previous
+                scan.request(root, true, owner)
+                scan.request(root, true, owner)
+                assert(#loops==1 and scan.active.total==nil)
+                local stale = loops[1]
+                for i=1,20 do
+                    stale()
+                    if scan.active.total then break end
+                end
+                assert(scan.active.total==1 and scan.active.done==0)
+                stale()
+                assert(scan.active and scan.snapshot==previous)
+                scan.cancel({})
+                assert(scan.active)
+                scan.cancel(owner)
+                assert(not scan.active and not loops[1] and scan.status=="cancelled")
+                scan.request(root, true, owner)
+                stale()
+                assert(scan.active.handle==2 and scan.snapshot==previous)
+                for i=1,40 do loops[2]() end
+                assert(scan.active.done==0 and scan.snapshot==previous)
+                runScan()
+                assert(not scan.status and not loops[2])
+                local row = scan.snapshot.mods[1].rows[1]
+                assert(row.key=="F5" and row.line==12001)
+            """)
+
+    def test_game_thread_errors_stop_and_preserve_previous_scan(self):
+        self.lua.execute("""
+            local previous = {mods={}, warnings={}}
+            scan.snapshot = previous
+            function IterateGameDirectories() error("unavailable") end
+            scan.request("Mods",true)
+            runScan()
+            assert(not loops[1] and scan.snapshot==previous and scan.status=="failed")
+            LoopInGameThreadWithDelay = function() return nil end
+            scan.request("Mods",true)
+            assert(not scan.active and scan.snapshot==previous and scan.status=="failed")
+            CancelDelayedAction = nil
+            scan.request("Mods",true)
+            assert(not scan.active and scan.status=="failed")
+        """)
+
+    def test_view_progress_and_cancellation(self):
+        self.lua.execute("""
+            local signals = {}
+            local view = setmetatable({browser={
+                ExecuteJavascript=function(_,js) signals[#signals+1]=js end,
+                IsValid=function() return false end
+            }},require("caretakerkit.mod_settings"))
+            local menu = {service={clients={}, modelRevision=1}}
+            local function command(id)
+                view:command(menu, {}, 1, "hotkeys", id, "")
+            end
+            assert(not scan.active)
+            command("")
+            assert(signals[1]=="window.ckHotkeyProgress(0,null)")
+            scan.active.total,scan.active.done = 12,5
+            view:sendHotkeys(menu.service)
+            view:sendHotkeys(menu.service)
+            assert(#signals==3 and signals[3]=="window.ckHotkeyProgress(5,12)")
+            command("cancel")
+            assert(not scan.active and not loops[1] and signals[4]:find("cancelled"))
+            command("refresh")
+            command("leave")
+            assert(not scan.active and not loops[2] and not view.wantsHotkeys)
+            command("")
+            view:destroy()
+            assert(not scan.active and not loops[3])
+        """)
 
     def test_only_active_client_fallback_is_hidden_and_reappears_after_disconnect(self):
         self.lua.execute('''

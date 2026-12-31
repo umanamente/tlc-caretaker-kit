@@ -2,6 +2,7 @@ local Client = require("caretakerkit.CaretakerKitClient")
 local Locale = require("caretakerkit.locale")
 local Service = require("caretakerkit.service")
 local Menu = require("caretakerkit.menu")
+local Hotkeys = require("caretakerkit.external_hotkeys")
 local Wheel = require("caretakerkit.wheel")
 local HostShortcuts = require("caretakerkit.host_shortcuts")
 local Store = require("caretakerkit.binding_store")
@@ -116,6 +117,7 @@ end
 if type(RegisterLoadMapPreHook) == "function" and type(RegisterLoadMapPostHook) == "function" then
     RegisterLoadMapPreHook(function()
         service.loading = true
+        Hotkeys.cancel()
         service:cancel()
         saves:travel()
         wheel:reset()
@@ -144,6 +146,7 @@ end)
 
 ModRef.OnUnload = function()
     active = false
+    Hotkeys.cancel()
     if type(UnregisterHook) == "function" then
         for _, hook in ipairs(saveHooks) do pcall(UnregisterHook, table.unpack(hook)) end
     end

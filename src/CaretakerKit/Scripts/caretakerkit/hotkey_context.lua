@@ -31,9 +31,10 @@ local uiOperations = {
     ScrollToStart="scroll", ScrollToEnd="scroll", SetScrollOffset="scroll",
 }
 
-function Context.reader(tokens, mod, file, writes)
+function Context.reader(tokens, mod, file, writes, checkpoint)
     local functions, depth = {}, 0
     for i, token in ipairs(tokens) do
+        if checkpoint and i % 512 == 0 then checkpoint() end
         if token=="function" and tokens[i-1]=="local" and tokens[i+2]=="(" then
             local name=tokens[i+1]
             if depth~=0 or functions[name]~=nil or writes[name] then functions[name]=false else functions[name]=i+2 end
