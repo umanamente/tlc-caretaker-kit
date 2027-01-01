@@ -283,14 +283,74 @@
       }
     }
   }
-  function row(host, title, ctrl, hint, picture) {
+  // The SDK sends Unicode character positions. Convert once to JS string indices,
+  // including markup delimiters that the help renderer removes later.
+  function wordRanges(text, styles) {
+    if (!text || typeof styles !== "string" || !styles || styles.length > 1280 ||
+        (previewHighlights ?? data.highlights) === false) return [];
+    const units = [0], ranges = [];
+    for (const c of text) units.push(units[units.length-1] + c.length);
+    let end = 0;
+    for (const part of styles.split(",")) {
+      const match = /^(\d{1,4}):([1-9]\d{0,3}):(key|accent|info|success|warning|danger|muted|#[a-fA-F0-9]{6})$/.exec(part);
+      if (!match || ranges.length >= 64) return [];
+      const from = Number(match[1]), to = from + Number(match[2]);
+      if (from < end || to >= units.length) return [];
+      ranges.push({from:units[from],to:units[to],tone:match[3]});
+      end = to;
+    }
+    return ranges;
+  }
+  // Use the lighter hover surface as a conservative background for dark themes.
+  const contrastFloors = new Map();
+  function readable(hex) {
+    const root = document.documentElement, theme = root.dataset.theme;
+    const rgb = color => (color.length === 4 ? color.slice(1).replace(/./g,"$&$&") : color.slice(1))
+      .match(/../g).map(v => parseInt(v,16));
+    const light = channels => channels.reduce((sum,v,i) => {
+      const c = v/255;
+      return sum + [.2126,.7152,.0722][i] * (c <= .04045 ? c/12.92 : Math.pow((c+.055)/1.055,2.4));
+    },0);
+    if (!contrastFloors.has(theme)) {
+      const background = getComputedStyle(root).getPropertyValue("--hover").trim() || "#204044";
+      contrastFloors.set(theme,(theme === "contrast" ? 7 : 4.5) * (light(rgb(background))+.05)-.05);
+    }
+    const color = rgb(hex), floor = contrastFloors.get(theme);
+    for (let step=0; step<100; step+=2) {
+      const adjusted = color.map(v => Math.round(v + (255-v)*step/100));
+      if (light(adjusted) >= floor) return "rgb(" + adjusted.join(",") + ")";
+    }
+    return "white";
+  }
+  function appendWords(node, text, ranges, offset=0) {
+    let cursor = 0;
+    for (const {from,to,tone} of ranges) {
+      if (to <= offset) continue;
+      if (from >= offset+text.length) break;
+      const start = Math.max(0,from-offset), end = Math.min(text.length,to-offset);
+      if (cursor < start) node.append(text.slice(cursor,start));
+      const word = element(tone === "key" ? "kbd" : "span","word",text.slice(start,end));
+      if (tone[0] === "#") word.style.color = readable(tone);
+      else word.dataset.tone = tone;
+      node.append(word);
+      cursor = end;
+    }
+    if (cursor < text.length) node.append(text.slice(cursor));
+  }
+  function styled(tag, cls, text, styles) {
+    if (!styles) return element(tag,cls,text);
+    const node = element(tag,cls);
+    appendWords(node,text,wordRanges(text,styles));
+    return node;
+  }
+  function row(host, title, ctrl, hint, picture, formats={}) {
     const box = element("div","row");
     const description = element("div");
-    const label = element(ctrl.tagName === "SELECT" || ctrl.tagName === "INPUT" ? "label" : "span", "row-title", title);
+    const label = styled(ctrl.tagName === "SELECT" || ctrl.tagName === "INPUT" ? "label" : "span", "row-title", title,formats.labelStyle);
     const changed = element("span","row-change",ckText("Changed")); changed.hidden = true;
     if (label.tagName === "LABEL") label.htmlFor = ctrl.id;
     description.append(label,changed);
-    if (hint) description.append(element("span","hint",hint));
+    if (hint) description.append(styled("span","hint",hint,formats.hintStyle));
     const controls = element("div","control"); controls.append(ctrl);
     box.append(description,controls); host.append(box);
     if (picture) {
@@ -305,13 +365,22 @@
     return box;
   }
   const themes = {classic:"Classic", midnight:"Midnight", ocean:"Deep Ocean", industrial:"Industrial", contrast:"High Contrast"};
-  let previewTheme;
+  const highlightsExample = "RMB · BOOST · +50%";
+  let previewTheme, previewHighlights;
   function paintTheme() {
     const id = previewTheme ?? data.theme ?? "classic";
     document.documentElement.dataset.theme = id;
     for (const item of document.querySelectorAll(".theme-choice")) {
       item.setAttribute("aria-pressed",String(item.dataset.skin === id));
-      item.disabled = !!previewTheme || busy();
+      item.disabled = !!previewTheme || previewHighlights != null || busy();
+    }
+    const toggle = byId("kit-highlights");
+    if (toggle) {
+      toggle.disabled = !!previewTheme || previewHighlights != null || busy();
+      toggle.checked = (previewHighlights ?? data.highlights) !== false;
+      const sample = toggle.closest(".row").querySelector(".hint");
+      sample.replaceChildren();
+      appendWords(sample,highlightsExample,wordRanges(highlightsExample,"0:3:key,6:5:accent,14:4:warning"));
     }
   }
   function themePicker(host) {
@@ -329,6 +398,7 @@
           if (ok) data.theme = id;
           previewTheme = null;
           paintTheme();
+          if (!ok && !byId("kit-highlights")) render();
         }});
       });
       item.dataset.skin = id;
@@ -339,6 +409,19 @@
     }
     block.append(choices);
     host.append(block);
+    const toggle = element("input","toggle");
+    toggle.type = "checkbox"; toggle.id = "kit-highlights"; toggle.setAttribute("role","switch");
+    toggle.onchange = () => {
+      previewHighlights = toggle.checked;
+      paintTheme();
+      post({name:"highlights",id:"",encoded:toggle.checked ? "1" : "0",quiet:true,done:ok => {
+        if (ok) data.highlights = previewHighlights;
+        previewHighlights = null;
+        paintTheme();
+        if (!ok && !byId("kit-highlights")) render();
+      }});
+    };
+    row(host,ckText("Text highlights"),toggle,highlightsExample);
     paintTheme();
   }
   function wheel(host) {
@@ -454,8 +537,9 @@
       byId("message-title").textContent = !edited ? ckText("Confirm") :
         custom ? ckText("Run this action with edited settings?") : ckText("Open with edited settings?");
       const body = dialog.querySelector(".message-body");
-      body.textContent = action.label;
-      if (action.confirmText) body.append(element("p", "action-question", action.confirmText));
+      body.replaceChildren();
+      appendWords(body,action.label,wordRanges(action.label,action.labelStyle));
+      if (action.confirmText) body.append(styled("p", "action-question", action.confirmText,action.confirmStyle));
       const cancel = button(edited ? ckText("Stay") : ckText("Cancel"), "button", null, () => dialog.close());
       const choices = dialog.querySelector(".dialog-actions");
       if (edited) {
@@ -475,7 +559,8 @@
     });
     control.disabled = !action.available;
     const hint = action.buttonHint ?? (action.value ? ckText("Click to change the value.") : "");
-    row(host,action.label,control,action.available ? hint : ckText("Available from the pause menu."),action.image);
+    row(host,action.label,control,action.available ? hint : ckText("Available from the pause menu."),action.image,
+      {labelStyle:action.labelStyle,hintStyle:action.available && action.buttonHint && action.hintStyle});
   }
   const settingErrors = {
     settings_account_unavailable: ckText("The game did not return the active account."),
@@ -644,7 +729,7 @@
       return ckText("Enter a whole number from 1 to 2147483647 or choose All.");
     return "";
   }
-  function helpButton(text, name, id) {
+  function helpButton(text, name, id, styles) {
     const wrap = element("span","preference-help");
     const info = button("ⓘ","field-symbol",null,() => {
       wrap.classList.remove("dismissed");
@@ -657,14 +742,23 @@
     tip.setAttribute("role","tooltip"); tip.id="help-"+id;
     info.setAttribute("aria-describedby",tip.id);
     info.onfocus = wrap.onmouseenter = () => wrap.classList.remove("dismissed");
-    for (const line of text.split(/\r?\n/)) {
+    const ranges = wordRanges(text,styles);
+    let offset = 0;
+    for (const line of text.split("\n")) {
       const paragraph = element("span","help-line");
-      const content = line.replace(/^[-*] /, "• ");
+      const content = line.replace(/\r$/,"").replace(/^[-*] /, "• ");
+      let pos = offset;
       for (const token of content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
-        if (token.startsWith("**") && token.endsWith("**")) paragraph.append(element("strong","",token.slice(2,-2)));
-        else if (token.startsWith("`") && token.endsWith("`")) paragraph.append(element("code","",token.slice(1,-1)));
-        else paragraph.append(document.createTextNode(token));
+        const trim = token.startsWith("**") && token.endsWith("**") ? 2 :
+          token.startsWith("`") && token.endsWith("`") ? 1 : 0;
+        if (trim) {
+          const inline = element(trim === 2 ? "strong" : "code");
+          appendWords(inline,token.slice(trim,-trim),ranges,pos+trim);
+          paragraph.append(inline);
+        } else appendWords(paragraph,token,ranges,pos);
+        pos += token.length;
       }
+      offset += line.length+1;
       tip.append(paragraph);
     }
     wrap.append(info,tip); return wrap;
@@ -970,7 +1064,7 @@
       const row = element("div","restart-item");
       const jump = button("","restart-grid restart-jump","jump-"+field.id,() => jumpToSetting(item));
       jump.disabled = busy();
-      const label = element("span","restart-name",field.label);
+      const label = styled("span","restart-name",field.label,field.labelStyle);
       const edit = drafts.get(field.id);
       if (edit) {
         const restoring = edit.before === group.version && equalValue(field,edit.target,field.restartFrom);
@@ -991,7 +1085,7 @@
   function showPreferences(host, group, hidden) {
     const fields = group.fields.filter(field => visibleSetting(field, hidden));
     if (!fields.length) return;
-    host.append(element("h3", "preference-heading", group.label));
+    host.append(styled("h3", "preference-heading", group.label,group.labelStyle));
     if (group.scope) {
       const scope = group.scope === "profile" ? ckText("Profile") : ckText("This world");
       host.append(element("p", "hint", [scope, group.status === "ready" && persistenceText[group.persistence]].filter(Boolean).join(" · ")));
@@ -1014,7 +1108,7 @@
       const disabled = busy();
       const editor = preferenceEditor(field,disabled,value => update(value));
       const hint = [field.hint,field.restart && field.restartFrom == null && ckText("Takes effect after restart.")].filter(Boolean).join(" · ");
-      const box = row(host,field.label,editor.root,hint);
+      const box = row(host,field.label,editor.root,hint,null,field);
       box.id = "field-" + field.id;
       box.classList.toggle("restart-destination",field.id === revealedField);
       if (field.restartFrom != null) {
@@ -1024,7 +1118,7 @@
       box.classList.toggle("wide-choices",editor.root.classList.contains("field-choices") && field.options.length > 3);
       const controls = box.querySelector(".control"), title = box.querySelector(".row-title");
       for (const tag of tags) title.after(fieldTag(tag));
-      if (field.description) title.after(helpButton(field.description,field.label,field.id));
+      if (field.description) title.after(helpButton(field.description,field.label,field.id,field.helpStyle));
       const error = element("span","field-error");error.setAttribute("role","alert");controls.after(error);
       let conflictNote, keepDraft;
       const reset = button("↶","button field-reset",null,() => { update(String(field.defaultValue)); editor.focus(); });
@@ -1078,7 +1172,7 @@
     if (action.assigned) for (const key of parts) control.append(element("kbd","",key));
     else control.textContent = ckText("Unassigned");
     control.setAttribute("aria-label",action.label + " · " + (parts.join(" + ") || ckText("Unassigned")));
-    row(host,action.label,control,action.conflict ? ckText("The default shortcut is already in use.") : "");
+    row(host,action.label,control,action.conflict ? ckText("The default shortcut is already in use.") : "",null,{labelStyle:action.labelStyle});
   }
   function icon(spec) {
     if (!spec) return;
@@ -1124,7 +1218,7 @@
     const preview = cache && drafts.get(cache.field)?.target === cache.language &&
       cache.groups.every(group => data.preferences.some(live => live.id === group.id && live.version === group.version)) ? cache : null;
     const actions = data.actions.filter(action => action.mod === mod.id).map(action =>
-      preview?.actions[action.id] ? {...action,...preview.actions[action.id]} : action);
+      preview?.actions[action.id] ? {...action,labelStyle:null,hintStyle:null,confirmStyle:null,...preview.actions[action.id]} : action);
     const visibleActions = actions.filter(action => fieldTags(action).every(tag => data.visibility?.[tag]));
     const keys = visibleActions.filter(action => action.keyVisible);
     modId = mod.id;

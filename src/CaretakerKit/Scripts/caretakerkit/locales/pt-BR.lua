@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Depuração",
     ["Cheats"] = "Trapaças",
     ["Hidden settings"] = "Configurações ocultas",
+    ["Text highlights"] = "Destaques em cores",
     ["Interface theme"] = "Tema da interface",
     ["Interface language"] = "Idioma da interface",
     ["Use game language"] = "Usar o idioma do jogo",

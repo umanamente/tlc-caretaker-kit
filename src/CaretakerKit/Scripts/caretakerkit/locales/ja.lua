@@ -313,6 +313,7 @@ return {
     ["Debug"] = "デバッグ",
     ["Cheats"] = "チート",
     ["Hidden settings"] = "非表示の設定",
+    ["Text highlights"] = "テキストの色分け",
     ["Interface theme"] = "インターフェースのテーマ",
     ["Interface language"] = "表示言語",
     ["Use game language"] = "ゲームの言語を使用",

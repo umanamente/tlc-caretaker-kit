@@ -33,6 +33,7 @@ Read [calling conventions, IDs and labels](api/conventions.md) once before the f
 |---|---|---|
 | `mod.ui.registerPage(id, spec)` | [ui-registerPage.md](api/ui-registerPage.md) | Publish a page of action buttons |
 | `mod.ui.image(path, alt)` | [ui-image.md](api/ui-image.md) | Add an illustration to a page row |
+| `mod.ui.richText(value)` | [ui-richText.md](api/ui-richText.md) | Highlight words in settings, help and actions |
 | `mod.ui.setIcon(spec)` | [ui-setIcon.md](api/ui-setIcon.md) | Set the mod's icon in the list |
 | `mod.ui.setCategory(category, nested)` | [ui-setCategory.md](api/ui-setCategory.md) | Place the mod in a category, built-in category IDs |
 | `mod.quickMenu.offer(ref, options)` | [quickMenu-offer.md](api/quickMenu-offer.md) | Offer an action for the quick-action wheel |

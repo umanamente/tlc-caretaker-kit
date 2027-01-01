@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Entwicklertools",
     ["Cheats"] = "Cheats",
     ["Hidden settings"] = "Ausgeblendete Einstellungen",
+    ["Text highlights"] = "Farbliche Hervorhebungen",
     ["Interface theme"] = "Oberflächendesign",
     ["Interface language"] = "Sprache der Oberfläche",
     ["Use game language"] = "Spielsprache verwenden",

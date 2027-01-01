@@ -103,6 +103,18 @@ local function typedValue(field, value)
     return value
 end
 
+local function formatRanges(styles, key, property)
+    if styles and styles[key] then return ',"' .. property .. '":' .. str(styles[key]) end
+    return ""
+end
+
+local function actionStyles(styles, id)
+    if not styles or not id then return "" end
+    return formatRanges(styles, "a." .. id, "labelStyle")
+        .. formatRanges(styles, "h." .. id, "hintStyle")
+        .. formatRanges(styles, "c." .. id, "confirmStyle")
+end
+
 local function settingsModel(service, previewGroups)
     local groups, replaced = {}, {}
     if previewGroups then
@@ -127,6 +139,9 @@ local function settingsModel(service, previewGroups)
             for value in (field.stops or ""):gmatch("[^,]+") do stops[#stops+1] = json(tonumber(value)) end
             fields[#fields + 1] = table.concat({
                 '{"id":', str(group.fullId .. "/" .. field.id), ',"label":', str(field.label),
+                formatRanges(group.styles, "l." .. field.id, "labelStyle"),
+                formatRanges(group.styles, "h." .. field.id, "hintStyle"),
+                formatRanges(group.styles, "d." .. field.id, "helpStyle"),
                 ',"type":', str(field.type), ',"defaultValue":', json(typedValue(field, field.default)),
                 ',"value":', json(typedValue(field, field.value)), ',"unit":', str(field.unit), ',"hint":', str(field.hint),
                 ',"min":', json(tonumber(field.min)), ',"max":', json(tonumber(field.max)),
@@ -141,6 +156,7 @@ local function settingsModel(service, previewGroups)
         end
         rows[#rows + 1] = table.concat({
             '{"mod":', str(group.client.id), ',"modName":', str(group.client.name), ',"label":', str(group.label), ',"status":', str(group.status),
+            formatRanges(group.styles, "title", "labelStyle"),
             ',"id":', str(group.fullId), ',"modVersion":', str(group.client.modVersion),
             ',"canPause":', group.client.features["settings.2.pausePolling"] and "true" or "false",
             ',"scope":', str(group.scope), ',"persistence":', str(group.persistence),
@@ -199,6 +215,7 @@ local function model(menu, state, first)
             '{"id":', str(id), ',"mod":', str(action.client.id),
             ',"page":', str(action.page), ',"label":', str(action.label), ',"value":', str(action.value),
             ',"buttonLabel":', str(action.buttonLabel), ',"buttonHint":', str(action.buttonHint),
+            actionStyles(action.client.styles, action.id),
             ',"confirm":', str(action.confirm), ',"confirmText":', str(action.confirmText),
             ',"setting":', settingIndex(action) or "null",
             ',"replaced":', replaced[id] and "true" or "false",
@@ -220,6 +237,7 @@ local function model(menu, state, first)
     return '{"context":' .. str(state.name == "pause" and "game" or "title") .. ',"kitVersion":' .. str(menu.service.config.version)
         .. ',"kitLanguage":' .. str(Locale.preference) .. ',"gameLanguage":' .. str(Locale.gameLanguage)
         .. ',"theme":' .. str(menu.service.theme or "classic")
+        .. ',"highlights":' .. tostring(menu.service.highlights ~= false)
         .. ',"visibility":{' .. table.concat(visible,",") .. '},"initialMod":' .. str(state.initialMod) .. ',"draft":' .. str(state.modsDraft)
         .. ',"showRestarts":' .. (state.showRestarts and "true" or "false")
         .. ',"opening":' .. str(menu.service.openingChord and menu.service:openingChord() or "F1")
@@ -588,6 +606,7 @@ function Settings:command(menu, state, seq, name, id, value)
                     local text = service.wire.label(actions["a." .. action])
                     if text then
                         labels[#labels+1] = str(modId .. "/" .. action) .. ':{"label":' .. str(text)
+                            .. actionStyles(actions.styles, action)
                             .. ',"buttonLabel":' .. str(actions["b." .. action])
                             .. ',"buttonHint":' .. str(actions["h." .. action])
                             .. ',"confirmText":' .. str(actions["c." .. action]) .. '}'
@@ -603,6 +622,9 @@ function Settings:command(menu, state, seq, name, id, value)
         if not ok then done(reason) end
     elseif name == "theme" then
         local saved = service:setTheme(value)
+        self:reply(seq, saved, saved and "" or errorMessage("settings_write_failed"))
+    elseif name == "highlights" then
+        local saved = (value == "0" or value == "1") and service:setTheme(service.theme, value == "1")
         self:reply(seq, saved, saved and "" or errorMessage("settings_write_failed"))
     elseif name == "kitLanguage" then
         local code, draft = value:match("^([%w-]+);(.*)$")

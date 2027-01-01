@@ -37,6 +37,14 @@ class PreferencesBrowserTest(unittest.TestCase):
             page.evaluate("n=>ckModsResult(n,n!==6,'')",seq)
         self.assertEqual(page.locator("html").get_attribute("data-theme"),"classic")
         self.assertEqual(page.locator("#theme-classic").get_attribute("aria-pressed"),"true")
+        preview = page.locator(".row:has(#kit-highlights) .word")
+        self.assertEqual(preview.all_text_contents(),["RMB","BOOST","+50%"])
+        for seq in (7,8):
+            page.locator("#kit-highlights").click()
+            self.assertEqual(page.title(),f"CKM|{seq}|highlights||0")
+            self.assertEqual(preview.count(),0)
+            page.evaluate("n=>ckModsResult(n,n===8,'')",seq)
+            self.assertEqual(preview.count(),3 if seq==7 else 0)
         page.locator("#mod-demo").click()
         self.assertTrue(page.get_by_role("switch",name="Power").is_checked())
 
@@ -627,22 +635,66 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.get_by_role("button", name="Half as often", exact=True).click()
         self.assertEqual(page.get_by_role("slider", name="Named").get_attribute("aria-valuetext"), "Half as often")
 
+    def test_rich_settings_and_action_words_use_code_points_and_safe_text_nodes(self):
+        engine = Engine()
+        host = engine.host(features="settings.1.define,settings.2.fields,actions.1.register,ui.1.richText,"
+                                    "ui.1.buttonHints,ui.1.actionConfirmation")
+        lua = engine.sandbox()
+        lua.globals().sdk = lua.execute(CLIENT)
+        lua.execute(r"""
+            mod=assert(sdk.connect({modId="sample",modVersion="1.0.0"}))
+            local rich=mod.ui.richText
+            assert(mod.settings.define("general",{label=rich("[info]Инструменты[/info]"),storage="session",fields={
+                {id="boost",type="boolean",default=true,label=rich("🔧 Режим [accent]BOOST[/accent]"),
+                 shortDescription=rich("Нажмите [key]RMB[/key] · [color=#000001]заряд[/color]"),
+                 description=rich("**[success]Включено[/success]**\r\n- [warning]Проверьте[/warning] [key]ПКМ[/key]")},
+                {id="other",type="boolean",default=false,label="[accent]literal[/accent]"}}}))
+            assert(mod.actions.register("run",{label=rich("Run [accent]now[/accent]"),context="any",
+                buttonHint=rich("Use [muted]one[/muted]"),confirm=rich("Remove [danger]<img src=x>[/danger]?"),
+                run=function() end}))
+        """)
+        engine.ticks()
+        host.execute("""
+            local Settings=require("caretakerkit.mod_settings")
+            view=setmetatable({browser={ExecuteJavascript=function(_,js) message=js end}},Settings)
+            view:update({service=service},{name="title",initialMod="sample"})
+        """)
+        page = self.open_page()
+        page.set_default_timeout(2500)
+        for name in ("mods.css","game_input.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/"+name].decode())
+        page.evaluate(host.globals().message)
+        self.assertEqual(page.locator(".preference-heading .word").text_content(),"Инструменты")
+        self.assertEqual(page.locator(".preference-row .row-title .word").text_content(),"BOOST")
+        self.assertEqual(page.locator(".hint kbd").text_content(),"RMB")
+        self.assertNotEqual(page.locator(".hint .word:not([data-tone])").evaluate("n=>n.style.color"),"rgb(0, 0, 1)")
+        self.assertEqual(page.locator(".help-line strong .word").text_content(),"Включено")
+        self.assertEqual(page.locator(".help-line [data-tone=warning]").text_content(),"Проверьте")
+        self.assertEqual(page.locator(".help-line kbd").text_content(),"ПКМ")
+        self.assertTrue(page.get_by_text("[accent]literal[/accent]",exact=True).is_visible())
+        self.assertEqual(page.locator(".hint [data-tone=muted]").text_content(),"one")
+        page.locator('[id="action-sample/run"]').click()
+        self.assertEqual(page.locator(".message-body [data-tone=accent]").text_content(),"now")
+        self.assertEqual(page.locator(".action-question .word").text_content(),"<img src=x>")
+        self.assertEqual(page.locator(".action-question img").count(),0)
+
     def test_action_caption_previews_reverts_and_applies_through_the_sdk(self):
         engine = Engine()
         host = engine.host(features="settings.1.define,settings.2.fields,actions.1.register,ui.1.buttonLabels,"
-                                    "ui.1.buttonHints,ui.1.actionConfirmation")
+                                    "ui.1.buttonHints,ui.1.actionConfirmation,ui.1.richText")
         lua = engine.sandbox()
         lua.globals().sdk = lua.execute(CLIENT)
         lua.execute("""
             mod=assert(sdk.connect({modId="sample",modVersion="1.0.0"}))
             local L=assert(mod.i18n.define({sourceLocale="en",gameLanguage=function() return "en" end,
                 picker={bind="general.language",widget="segments"}, names={en="English",fr="Français"},
-                catalogs={en={name="Run loadout",verb="Run",hint="Use this preset",question="Replace equipment?"},
-                          fr={name="Lancer le profil",verb="Lancer",hint="Utiliser ce profil",question="Remplacer le matériel ?"}}}))
+                catalogs={en={name="Run [accent]loadout[/accent]",verb="Run",hint="Use this preset",question="Replace equipment?"},
+                          fr={name="Lancer le profil",verb="Lancer",hint="Utiliser ce [info]profil[/info]",question="Remplacer le [warning]matériel[/warning] ?"}}}))
+            local rich=mod.ui.richText
             prefs=assert(mod.settings.define("general",{label="Settings",storage="session",fields={
-                {id="enabled",type="boolean",default=true,label="Enabled"}}}))
-            assert(mod.actions.register("run",{label=L:key("name"),buttonLabel="Default",context="any",
-                readButtonLabel=function() return L:key("verb") end,buttonHint=L:key("hint"),confirm=L:key("question"),
+                {id="enabled",type="boolean",default=true,label="Enabled",shortDescription=rich(L:key("hint"))}}}))
+            assert(mod.actions.register("run",{label=rich(L:key("name")),buttonLabel="Default",context="any",
+                readButtonLabel=function() return L:key("verb") end,buttonHint=rich(L:key("hint")),confirm=rich(L:key("question")),
                 run=function(e) source=e.source end}))
         """)
         engine.ticks()
@@ -668,14 +720,18 @@ class PreferencesBrowserTest(unittest.TestCase):
             page.evaluate(host.globals().drain())
         button = page.locator('[id="action-sample/run"]')
         self.assertEqual(button.inner_text(), "Run")
-        self.assertTrue(page.get_by_text("Use this preset",exact=True).is_visible())
+        self.assertEqual(page.get_by_text("Use this preset",exact=True).count(),2)
+        self.assertEqual(page.locator(".row-title .word").text_content(),"loadout")
         page.get_by_role("button", name="Français").click()
         dispatch("previewLanguage")
         self.assertEqual(button.inner_text(), "Lancer")
         self.assertTrue(page.get_by_text("Lancer le profil",exact=True).is_visible())
-        self.assertTrue(page.get_by_text("Utiliser ce profil",exact=True).is_visible())
+        self.assertEqual(page.get_by_text("Utiliser ce profil",exact=True).count(),2)
+        self.assertEqual(page.locator(".row-title .word").count(),0)
+        self.assertEqual(page.locator(".hint .word").all_text_contents(),["profil","profil"])
         button.click()
         self.assertEqual(page.locator(".action-question").inner_text(),"Remplacer le matériel ?")
+        self.assertEqual(page.locator(".action-question .word").text_content(),"matériel")
         self.assertEqual(page.evaluate("document.activeElement.textContent"),"Отмена")
         page.keyboard.press("Escape")
         self.assertFalse(page.locator("#message").is_visible())
@@ -684,6 +740,7 @@ class PreferencesBrowserTest(unittest.TestCase):
         self.assertEqual(host.eval('service.actions["sample/run"].buttonLabel'), "Run")
         page.locator("#defaults").click()
         self.assertEqual(button.inner_text(), "Run")
+        self.assertEqual(page.locator(".row-title .word").text_content(),"loadout")
         lua.execute('assert(prefs:set("language","fr"))')
         engine.ticks()
         host.execute("view:update(menu,screen)")

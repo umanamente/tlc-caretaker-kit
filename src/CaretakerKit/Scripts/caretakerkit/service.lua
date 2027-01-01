@@ -31,11 +31,12 @@ end
 
 local Appearance = require("caretakerkit.appearance")
 
-function Service:setTheme(name)
+function Service:setTheme(name, highlights)
     if not Appearance.valid(name) or not self.config.saveTheme then return false end
-    local ok, saved = pcall(self.config.saveTheme, {theme=name})
+    if highlights == nil then highlights = self.highlights end
+    local ok, saved = pcall(self.config.saveTheme, {theme=name, highlights=highlights and "1" or "0"})
     if not ok or not saved then return false end
-    self.theme = name
+    self.theme, self.highlights = name, highlights
     self.modelRevision = self.modelRevision + 1
     return true
 end
@@ -45,6 +46,7 @@ function Service.new(wire, config)
     local theme = ok and type(saved) == "table" and saved.theme
     return setmetatable({ wire = wire, config = config, clients = {}, actions = {}, actionOrder = {},
         theme = Appearance.valid(theme) and theme or "classic",
+        highlights = not (ok and type(saved) == "table" and saved.highlights == "0"),
         wheelLayout = config.wheelLayout, overrides = {}, modelRevision = 0, nextCommand = 0,
         restartBaselines = {}, restartCount = 0 }, Service)
 end
@@ -63,6 +65,18 @@ local function initials(label)
     return #letters > 0 and table.concat(letters) or "•"
 end
 
+-- Accept only small, ASCII range descriptions. The renderer checks each range
+-- against its actual string and the allowlist of roles before styling anything.
+local function textStyles(wire, entry, packet)
+    if not entry.features["ui.1.richText"] or not packet.styles then return end
+    local styles = wire.decode(packet.styles)
+    if not styles then return end
+    for key, value in pairs(styles) do
+        if #value > 1280 or value:find("[^%w#:,]") then styles[key] = nil end
+    end
+    return styles
+end
+
 local function preferenceGroup(wire, entry, id, reference, preview)
     local gen, revision = reference:match("^(%d+)/(%d+)$")
     if not gen then return end
@@ -72,6 +86,7 @@ local function preferenceGroup(wire, entry, id, reference, preview)
         or not wire.label(packet.label) or not wire.label(packet.status) then return end
     local group = { id = id, fullId = entry.id .. "/" .. id, gen = gen, revision = revision,
         label = packet.label, status = packet.status, client = entry, async = packet.async == "1", fields = {}, byId = {} }
+    group.styles = textStyles(wire, entry, packet)
     if group.async and not entry.features["settings.1.async"] then return end
     if packet.scope then
         if not group.async or not entry.features["settings.1.scoped"]
@@ -126,6 +141,7 @@ local function clientModel(wire, current, id, packet, protocol, features, offere
         entry.lastPress, entry.queue, entry.inflight = current.lastPress, current.queue, current.inflight
     end
     if not protocol then return entry end
+    entry.styles = textStyles(wire, entry, packet)
     if features["ui.1.modIcons"] then
         if wire.presetIcon(packet.iconPreset) then
             entry.icon = { preset = packet.iconPreset }
@@ -486,6 +502,7 @@ function Service:previewLanguage(modId, groupId, fieldId, version, language, don
         end
         local actions = self.wire.read("preview-actions/" .. modId)
         if not actions or actions.preview ~= stamp or actions.owner ~= entry.owner then return done("settings_conflict") end
+        actions.styles = textStyles(self.wire, current, actions)
         for id, action in pairs(current.actions) do
             local b, h, c = "b." .. id, "h." .. id, "c." .. id
             actions[b] = current.features["ui.1.buttonLabels"] and self.wire.buttonLabel(actions[b]) or nil

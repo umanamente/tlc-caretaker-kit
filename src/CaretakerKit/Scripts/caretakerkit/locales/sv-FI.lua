@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Felsökning",
     ["Cheats"] = "Fusk",
     ["Hidden settings"] = "Dolda inställningar",
+    ["Text highlights"] = "Färgmarkeringar i text",
     ["Interface theme"] = "Gränssnittstema",
     ["Interface language"] = "Gränssnittsspråk",
     ["Use game language"] = "Använd spelets språk",

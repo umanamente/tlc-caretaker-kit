@@ -30,6 +30,8 @@ Put this example in `Scripts/main.lua`. Replace the mod ID with your own stable 
 
 Use `buttonLabel` for a verb, `readButtonLabel()` for a changing caption and `buttonHint` for an explanation. A current value from `readValue()` takes priority. For translations use live references such as `L:key("reportButton", "Log")`. [Button captions](../docs/developers/api/actions-register.md#button-captions)
 
+Use `mod.ui.richText("Hold [key]RMB[/key] for [accent]BOOST[/accent]")` to highlight words in settings, help, action labels, hints and confirmation questions. Wrap a live translation in the same way. Earlier hosts get plain text. [Roles and examples](../docs/developers/api/ui-richText.md)
+
 Use `confirm = true` or a localized question on the action to require approval from the menu, shortcut, wheel and local SDK calls. Always bundle the updated client for this feature. Older SDKs ignore the field. [Confirmation and compatibility](../docs/developers/api/actions-register.md#confirmation)
 
 ```lua
