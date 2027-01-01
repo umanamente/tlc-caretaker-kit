@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Depuración",
     ["Cheats"] = "Trucos",
     ["Hidden settings"] = "Opciones ocultas",
+    ["Interface theme"] = "Tema de la interfaz",
     ["Interface language"] = "Idioma de la interfaz",
     ["Use game language"] = "Usar el idioma del juego",
     ["Install CaretakerKit"] = "Instalar CaretakerKit",

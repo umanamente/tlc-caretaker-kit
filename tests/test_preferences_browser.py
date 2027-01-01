@@ -14,6 +14,32 @@ except ImportError:
 
 @unittest.skipUnless(sync_playwright and chromium_binary(), "requires Chromium and Playwright")
 class PreferencesBrowserTest(unittest.TestCase):
+    def test_theme_switch_is_live_and_failure_reverts_without_losing_edits(self):
+        page = self.open_page()
+        page.set_default_timeout(3000)
+        for file in ("mods.css", "game_input.css", "mod_list.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/" + file].decode())
+        group = dict(id="demo/a",mod="demo",label="Demo",status="ready",version="1.1.1",
+                     fields=[dict(id="demo/a/toggle",label="Power",type="boolean",value=False,defaultValue=False)])
+        model = dict(actions=[],preferences=[group],initialMod="demo",visibility={})
+        page.evaluate("m=>ckModsUpdate(m)",model)
+        page.get_by_role("switch",name="Power").click()
+        page.locator("#mod-_caretakerkit").click()
+        self.assertEqual(page.locator("html").get_attribute("data-theme"),"classic")
+        self.assertEqual(page.locator(".theme-choice").count(),5)
+        page.evaluate("window.picker=document.getElementById('kit-language')")
+        for seq, (id_,ink) in enumerate([("midnight","#f2f2f6"),("ocean","#e6f5ff"),("industrial","#fff0dd"),
+                                           ("contrast","#fff"),("classic","#f3efdf"),("ocean","#e6f5ff")],1):
+            page.locator("#theme-"+id_).click()
+            self.assertEqual(page.title(),f"CKM|{seq}|theme||{id_}")
+            self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()"),ink)
+            self.assertTrue(page.evaluate("picker===document.getElementById('kit-language')"))
+            page.evaluate("n=>ckModsResult(n,n!==6,'')",seq)
+        self.assertEqual(page.locator("html").get_attribute("data-theme"),"classic")
+        self.assertEqual(page.locator("#theme-classic").get_attribute("aria-pressed"),"true")
+        page.locator("#mod-demo").click()
+        self.assertTrue(page.get_by_role("switch",name="Power").is_checked())
+
     @classmethod
     def setUpClass(cls):
         runtime = sync_playwright().start()

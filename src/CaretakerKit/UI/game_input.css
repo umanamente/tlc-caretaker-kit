@@ -1,3 +1,22 @@
+.theme-picker { padding:14px 0; border-bottom:1px solid var(--line) }
+.theme-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr)); gap:7px; margin-top:10px }
+.theme-choice {
+  display:flex; flex-direction:column; gap:7px; justify-content:center; align-items:center; position:relative;
+  min-height:74px; padding:9px 4px; font-size:14px; font-weight:600; border:1px solid var(--mod-line);
+  background:var(--button); color:var(--ink); border-radius:5px;
+}
+.theme-choice:hover { background:var(--hover); border-color:var(--field-edge) }
+.theme-choice[aria-pressed=true] { border-color:var(--aqua); box-shadow:inset 0 -3px var(--aqua); color:var(--aqua) }
+.theme-choice[aria-pressed=true]::after { content:""; position:absolute; top:9px; right:10px; width:6px; height:11px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg) }
+.theme-sample {
+  width:44px; height:28px; border:1px solid var(--field-edge); border-radius:3px;
+  background:linear-gradient(var(--aqua),var(--aqua)) 4px 4px/34px 4px,
+    linear-gradient(var(--tab-line),var(--tab-line)) 4px 11px/9px 11px,
+    linear-gradient(var(--ink),var(--ink)) 16px 11px/22px 2px,
+    linear-gradient(var(--muted),var(--muted)) 16px 15px/18px 2px,
+    linear-gradient(var(--gold),var(--gold)) 16px 19px/12px 3px,var(--panel);
+  background-repeat:no-repeat; pointer-events:none;
+}
 body {
   -webkit-user-select: none;
   user-select: none;

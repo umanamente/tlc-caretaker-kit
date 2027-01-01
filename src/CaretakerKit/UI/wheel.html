@@ -88,6 +88,7 @@
   const frame = document.getElementById('ck-frame');
   const sizeButtons = Array.from(root.querySelectorAll('[data-size]'));
   let model=/*__CK_MODEL__*/;
+  document.documentElement.dataset.theme=model.theme || "classic";
   let size=model.size,geometry;
   const coords = (cx,cy,r,deg) => {
     const a = deg*Math.PI/180;
@@ -319,6 +320,7 @@
   };
   window.ckWheelUpdate=next=>{
     model=next;
+    document.documentElement.dataset.theme=model.theme || "classic";
     if(model.mode==='settings') window.ckSettingsUpdate?.(model);
     render();
     publish();

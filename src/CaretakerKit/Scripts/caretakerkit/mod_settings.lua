@@ -1,4 +1,5 @@
 local Locale = require("caretakerkit.locale")
+local Appearance = require("caretakerkit.appearance")
 local Settings = {}
 Settings.__index = Settings
 local Compatibility = require("caretakerkit.compatibility")
@@ -218,6 +219,7 @@ local function model(menu, state, first)
     table.sort(visible)
     return '{"context":' .. str(state.name == "pause" and "game" or "title") .. ',"kitVersion":' .. str(menu.service.config.version)
         .. ',"kitLanguage":' .. str(Locale.preference) .. ',"gameLanguage":' .. str(Locale.gameLanguage)
+        .. ',"theme":' .. str(menu.service.theme or "classic")
         .. ',"visibility":{' .. table.concat(visible,",") .. '},"initialMod":' .. str(state.initialMod) .. ',"draft":' .. str(state.modsDraft)
         .. ',"showRestarts":' .. (state.showRestarts and "true" or "false")
         .. ',"opening":' .. str(menu.service.openingChord and menu.service:openingChord() or "F1")
@@ -270,7 +272,8 @@ function Settings:showNotice(menu, state, failed)
     fill(self.root, overlay, 1)
     local card = menu:_object(state, "Border")
     overlay:SetContent(card)
-    card:SetBrushColor({R=.035,G=.08,B=.095,A=1})
+    local colors = Appearance.get(menu.service.theme)
+    card:SetBrushColor(colors.slot and colors.face or {R=.035,G=.08,B=.095,A=1})
     card:SetPadding({Left=24,Right=24,Top=18,Bottom=18})
     local body = menu:_object(state, "VerticalBox")
     card:SetContent(body)
@@ -598,6 +601,9 @@ function Settings:command(menu, state, seq, name, id, value)
         end
         local ok, reason = service:previewLanguage(modId,groupId,fieldId,version,language,done)
         if not ok then done(reason) end
+    elseif name == "theme" then
+        local saved = service:setTheme(value)
+        self:reply(seq, saved, saved and "" or errorMessage("settings_write_failed"))
     elseif name == "kitLanguage" then
         local code, draft = value:match("^([%w-]+);(.*)$")
         if not Locale.supports(code) or not service.config.saveLanguage or not service.config.saveLanguage({language=code}) then

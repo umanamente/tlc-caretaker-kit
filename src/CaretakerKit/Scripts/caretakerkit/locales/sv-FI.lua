@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Felsökning",
     ["Cheats"] = "Fusk",
     ["Hidden settings"] = "Dolda inställningar",
+    ["Interface theme"] = "Gränssnittstema",
     ["Interface language"] = "Gränssnittsspråk",
     ["Use game language"] = "Använd spelets språk",
     ["Install CaretakerKit"] = "Installera CaretakerKit",

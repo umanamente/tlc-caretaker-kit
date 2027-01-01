@@ -304,6 +304,43 @@
     }
     return box;
   }
+  const themes = {classic:"Classic", midnight:"Midnight", ocean:"Deep Ocean", industrial:"Industrial", contrast:"High Contrast"};
+  let previewTheme;
+  function paintTheme() {
+    const id = previewTheme ?? data.theme ?? "classic";
+    document.documentElement.dataset.theme = id;
+    for (const item of document.querySelectorAll(".theme-choice")) {
+      item.setAttribute("aria-pressed",String(item.dataset.skin === id));
+      item.disabled = !!previewTheme || busy();
+    }
+  }
+  function themePicker(host) {
+    const block = element("div","theme-picker");
+    block.setAttribute("role","group");
+    block.setAttribute("aria-label",ckText("Interface theme"));
+    block.append(element("span","row-title",ckText("Interface theme")));
+    const choices = element("div","theme-choices");
+    for (const [id,label] of Object.entries(themes)) {
+      const item = button(label,"theme-choice","theme-"+id,() => {
+        if (previewTheme || busy() || id === data.theme) return;
+        previewTheme = id;
+        paintTheme();
+        post({name:"theme",id:"",encoded:id,quiet:true,done:ok => {
+          if (ok) data.theme = id;
+          previewTheme = null;
+          paintTheme();
+        }});
+      });
+      item.dataset.skin = id;
+      const mini = element("span","theme-sample");
+      mini.setAttribute("aria-hidden","true");
+      item.prepend(mini);
+      choices.append(item);
+    }
+    block.append(choices);
+    host.append(block);
+    paintTheme();
+  }
   function wheel(host) {
     const picker = element("select","text");
     picker.id = "kit-language";
@@ -314,6 +351,7 @@
     picker.value = data.kitLanguage || "auto";
     picker.onchange = () => send("kitLanguage","",picker.value+";"+serialize());
     row(host,ckText("Interface language"),picker);
+    themePicker(host);
     showShortcut(host, {id:"quick-open", label:ckText("Opening shortcut"), assigned:data.opening ?? "F1", defaultKey:"F1"}, true);
     const layout = row(host,ckText("Quick-action layout"),button(ckText("Open settings"), "button primary", "edit-layout", () => send("wheel","",serialize())),
       ckText("Sets, pages, wheel and list."),
@@ -1226,6 +1264,7 @@
     }
     const changed = JSON.stringify(model) !== JSON.stringify(data);
     data = model;
+    paintTheme();
     for (const [id,state] of availability) {
       const group = model.preferences.find(g => g.id === id);
       if (!group || group.status !== state.status ||

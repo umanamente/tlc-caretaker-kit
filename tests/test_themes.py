@@ -2,10 +2,29 @@
 import re
 import unittest
 
-from test_prototype import payload
+from test_prototype import Engine, payload
 
 
 class ThemeTests(unittest.TestCase):
+    def test_theme_survives_restart_and_rejects_unknown_values_or_failed_writes(self):
+        Engine().sandbox().execute("""
+            local Service = require("caretakerkit.service")
+            local stored = {theme="bad"}
+            local config = {loadTheme=function() return stored end,
+                saveTheme=function(values) stored=values; return true end}
+            local service = Service.new({},config)
+            assert(service.theme=="classic")
+            assert(not service:setTheme("unknown") and stored.theme=="bad")
+            for _,name in ipairs({"midnight","ocean","industrial","contrast","classic"}) do
+                assert(service:setTheme(name))
+                assert(Service.new({},config).theme==name)
+            end
+            config.saveTheme=function() return false end
+            assert(not service:setTheme("midnight") and service.theme=="classic")
+            config.saveTheme=function() error("write error") end
+            assert(not service:setTheme("ocean") and service.theme=="classic")
+        """)
+
     def test_classic_is_embedded_in_settings_and_available_to_both_wheel_modes(self):
         _, files = payload()
         ui = {k.split("/")[-1]: v.decode() for k, v in files.items() if "/UI/" in k and k.endswith((".css", ".js", ".html"))}

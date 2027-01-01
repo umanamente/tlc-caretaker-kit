@@ -219,6 +219,22 @@ class WheelViewTests(unittest.TestCase):
             assert(v.browser==nil)
         ''')
 
+    def test_theme_follows_hud_and_editor_without_replacing_slot_colors(self):
+        for mode in ("hud", "settings"):
+            self.lua.globals().mode = mode
+            self.lua.execute("""
+                service.theme="ocean"
+                service.wheelLayout.colors={}
+                service.actions.a.quickStyle={text="PM"}
+                v=mount({mode=mode,width=932,height=780})
+            """)
+            model = json.loads(self.lua.eval("v:_model()"))
+            self.assertEqual(model["theme"], "ocean")
+            self.assertEqual(model["slots"][0]["fill"], "#132b47")
+            self.lua.execute('service.actions.a.quickStyle.foreground="#FFAACC"; service.wheelLayout.colors[1]="#563412"')
+            slot = json.loads(self.lua.eval("v:_model()"))["slots"][0]
+            self.assertEqual((slot["ink"],slot["fill"]), ("#FFAACC","#563412"))
+
     def test_settings_tray_uses_action_appearance_and_active_wheel_revision(self):
         self.lua.execute('''
             v=mount({mode="settings",width=932,height=780})

@@ -1,4 +1,5 @@
 local Locale = require("caretakerkit.locale")
+local Appearance = require("caretakerkit.appearance")
 -- The settings preview and the HUD render the same SVG in the game's UE WebBrowser.
 -- Only an author's cooked Texture2D icon is drawn by Slate, above the browser.
 local View = {}
@@ -150,7 +151,7 @@ function View:_model()
         local action = id and service.actions[id]
         if action and not action.quick then action = nil end
         local style = action and action.quickStyle or {}
-        local colors = actionPalette(id)
+        local colors = Appearance.get(self.service.theme).slot or actionPalette(id)
         local background = customColors[i] or style.background or colors[1]
         local foreground = style.foreground or colors[2]
         local hasIcon = self:_icon(i, style.icon)
@@ -160,7 +161,7 @@ function View:_model()
             ',"icon":', optional(style.icon), ',"useIcon":', tostring(hasIcon),
             ',"background":', optional(style.background), ',"foreground":', optional(style.foreground),
             ',"color":', optional(customColors[i]), ',"fill":', jsonString(background),
-            ',"ink":', jsonString(foreground), ',"line":', jsonString(lineColor(background)), '}',
+            ',"ink":', jsonString(foreground), ',"line":', jsonString(background == colors[1] and colors[3] or lineColor(background)), '}',
         })
     end
     for i = layout.size + 1, 12 do self:_icon(i, nil) end
@@ -168,12 +169,12 @@ function View:_model()
         for _, id in ipairs(service.actionOrder) do
             local a = service.actions[id]
             if a and a.quick then
-                local style, colors = a.quickStyle or {}, actionPalette(id)
+                local style, colors = a.quickStyle or {}, Appearance.get(self.service.theme).slot or actionPalette(id)
                 local fill = style.background or colors[1]
                 catalog[#catalog+1] = table.concat({
                     '{"id":', jsonString(id), ',"label":', jsonString(a.label),
                     ',"text":', optional(style.text), ',"fill":', jsonString(fill),
-                    ',"ink":', jsonString(style.foreground or colors[2]), ',"line":', jsonString(lineColor(fill)),
+                    ',"ink":', jsonString(style.foreground or colors[2]), ',"line":', jsonString(fill == colors[1] and colors[3] or lineColor(fill)),
                     ',"icon":', optional(style.icon), ',"useIcon":', tostring(self:_texture(style.icon) ~= nil), '}',
                 })
             end
@@ -192,6 +193,7 @@ function View:_model()
             .. '],"locations":{' .. table.concat(locations, ",") .. '}'
     end
     return table.concat({ '{"mode":', jsonString(self.mode), ',"width":', self.logicalWidth,
+        ',"theme":', jsonString(self.service.theme or "classic"),
         ',"height":', self.logicalHeight, ',"selected":', self.selected or 0, ',"size":', layout.size,
         ',"revision":', layout.revision, self.mode == "settings" and ',"dragTextures":true' or '',
         ',"presentation":', jsonString(layout.presentation or "wheel"),
