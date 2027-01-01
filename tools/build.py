@@ -89,7 +89,7 @@ def host_payload(manifest=None):
     files = {}
     for path in sorted((ROOT / "src/CaretakerKit/Scripts").rglob("*.lua")):
         files[f"Mods/{path.relative_to(ROOT / 'src').as_posix()}"] = path.read_bytes()
-    for name in ("wheel.html", "wheel_settings.js", "game_input.css", "mod_icons.json", "mod_categories.json",
+    for name in ("wheel.html", "wheel_settings.js", "game_input.css", "themes.css", "mod_icons.json", "mod_categories.json",
                  "mod_list.js", "mod_list.css", "mods.js", "localization.js", "game_keys.js"):
         path = ROOT / "src/CaretakerKit/UI" / name
         files[f"Mods/CaretakerKit/UI/{name}"] = path.read_bytes()
@@ -100,6 +100,10 @@ def host_payload(manifest=None):
         content = (prototype / source).read_bytes()
         if source == "index.html":
             content = content.replace(b"../../../src/CaretakerKit/UI/localization.js", b"localization.js")
+        elif source == "settings.css":
+            # The embedded settings window cannot load external stylesheets.
+            content = content.replace(b'@import "../../../src/CaretakerKit/UI/themes.css";',
+                                      files["Mods/CaretakerKit/UI/themes.css"])
         files[f"Mods/CaretakerKit/UI/{name}"] = content
     for name in ("wheel-preview", "wheel-preview-ru"):
         preview = ROOT / "src/CaretakerKit/UI" / f"{name}.webp"

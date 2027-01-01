@@ -49,7 +49,7 @@ local function html()
         :gsub('<link rel="stylesheet" href="settings.css">', function()
             return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">'
                 .. '<style>' .. asset("mods.css") .. '\n' .. asset("game_input.css")
-                .. '\nbody { background:transparent } .desk { background:#061b22aa }'
+                .. '\nbody { background:transparent } .desk { background:var(--backdrop) }'
                 -- Default selects the game's software cursor. Other CEF shapes can also
                 -- show a Windows cursor, while "none" hides the game's cursor as well.
                 .. '\nhtml,html * { cursor:default !important }'
