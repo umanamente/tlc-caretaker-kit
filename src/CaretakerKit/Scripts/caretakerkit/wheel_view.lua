@@ -416,9 +416,9 @@ function View:pump()
                 :gsub("/%*__CK_LOCALIZATION__%*/", function() return Locale.browserScript() .. readAsset("localization.js") end)
                 :gsub("/%*__CK_SETTINGS__%*/", function() return settings end)
             html = html:gsub("/%*__CK_MODEL__%*/", function() return data end)
-            if self.mode == "settings" then
-                html = html:gsub("</head>", function() return "<style>" .. readAsset("game_input.css") .. "</style></head>" end)
-            end
+            local styles = readAsset("themes.css")
+            if self.mode == "settings" then styles = styles .. readAsset("game_input.css") end
+            html = html:gsub("</head>", function() return "<style>" .. styles .. "</style></head>" end)
             self.browser:LoadString(html, "https://caretaker-kit.invalid/quick-actions")
             self.nextLoad = now + (self.nextLoad and 8 or 2)
         end

@@ -30,8 +30,8 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 .hotkey-toolbar .hint { margin:0 }
 .hotkey-filter { display:inline-flex; align-items:center; gap:4px; color:var(--muted) }
 .hotkey-filter input { accent-color:var(--aqua) }
-.hotkey-conflict kbd { color:#ffcb7d; background:#392e22; border-color:#9a7744 }
-.hotkey-peer { display:block; margin:4px 0 0 16px; color:#ffcb7d; font-size:.9em; overflow-wrap:anywhere }
+.hotkey-conflict kbd { color:var(--warning); background:var(--conflict); border-color:var(--conflict-edge) }
+.hotkey-peer { display:block; margin:4px 0 0 16px; color:var(--warning); font-size:.9em; overflow-wrap:anywhere }
 .hotkey-note { color:var(--muted) }
 .field-filters label { display:flex; align-items:center; gap:4px }
 .field-filters input { accent-color:var(--aqua) }
@@ -48,8 +48,8 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 .preference-editor .button[aria-pressed=true] { background:var(--aqua); color:var(--dark) }
 .field-scale { --thumb-size:19px; --thumb-radius:calc(var(--thumb-size) / 2); width:clamp(100px,15vw,220px); max-width:100% }
 .field-rail { position:relative }
-.field-track { position:absolute; top:50%; inset-inline:var(--thumb-radius); height:5px; transform:translateY(-50%); border-radius:4px; background:linear-gradient(to right,var(--aqua) var(--fill,0%),#62868a var(--fill,0%)); pointer-events:none }
-.field-stop { position:absolute; top:50%; width:2px; height:9px; border-radius:2px; transform:translate(-50%,-50%); background:#afc7c4 }
+.field-track { position:absolute; top:50%; inset-inline:var(--thumb-radius); height:5px; transform:translateY(-50%); border-radius:4px; background:linear-gradient(to right,var(--aqua) var(--fill,0%),var(--slider-rail) var(--fill,0%)); pointer-events:none }
+.field-stop { position:absolute; top:50%; width:2px; height:9px; border-radius:2px; transform:translate(-50%,-50%); background:var(--slider-stop) }
 .field-scale input[type=range] { display:block; position:relative; width:100%; height:24px; min-width:0; margin:0; padding:0; border:0; background:transparent }
 .field-scale input[type=range]::-webkit-slider-runnable-track { height:var(--thumb-size); background:transparent }
 .field-scale input[type=range]::-webkit-slider-thumb { width:var(--thumb-size); height:var(--thumb-size); box-sizing:border-box }
@@ -96,20 +96,20 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 /* A session-wide notice stays above the two independently scrolling panes. */
 .restart-notice {
   display:flex; align-items:center; gap:11px; flex:none; padding:9px clamp(16px,2.6vw,40px);
-  background:#302f24; color:#ffcc7e; border:0; border-left:3px solid var(--gold);
-  border-bottom:1px solid #906f41; text-align:left; font-size:clamp(14px,1.15vw,18px); font-weight:600;
+  background:var(--notice); color:var(--notice-text); border:0; border-left:3px solid var(--gold);
+  border-bottom:1px solid var(--notice-edge); text-align:left; font-size:clamp(14px,1.15vw,18px); font-weight:600;
 }
-.restart-notice:hover,.restart-notice[aria-expanded=true] { background:#413c2a }
+.restart-notice:hover,.restart-notice[aria-expanded=true] { background:var(--notice-hover) }
 .restart-notice:focus-visible { outline-offset:-3px }
 .restart-mark { font:600 1.35em/1 "Segoe UI Symbol",sans-serif }
-.restart-count { border-radius:4px; padding:1px 6px; background:var(--gold); color:#302311; font-size:.9em; font-variant-numeric:tabular-nums }
+.restart-count { border-radius:4px; padding:1px 6px; background:var(--gold); color:var(--on-badge); font-size:.9em; font-variant-numeric:tabular-nums }
 .restart-link { margin-left:auto; font-size:.92em; text-align:right }
 .restart-link::after { content:""; display:inline-block; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); margin:0 2px 1px 10px }
 .restart-notice[aria-expanded=true] .restart-link::after { transform:rotate(-135deg) }
 .restart-review { display:flex; gap:8px 16px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding-bottom:14px }
 .restart-review h1 { margin:0; overflow-wrap:anywhere }
 .restart-saved { color:var(--gold); overflow-wrap:anywhere }
-.restart-destination { box-shadow:inset 3px 0 var(--aqua); padding-left:12px; background:#75dbcd0c }
+.restart-destination { box-shadow:inset 3px 0 var(--aqua); padding-left:12px; background:var(--reveal) }
 .restart-group { display:flex; align-items:center; gap:9px; margin:18px 0 4px; color:var(--aqua); font-size:16px; overflow-wrap:anywhere }
 .restart-group .mod-icon { width:22px; height:22px; object-fit:contain; flex:none }
 .restart-item { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line) }
@@ -117,7 +117,7 @@ input:not([type]), input[type=text], input[type=number], textarea, [contentedita
 .restart-grid > :first-child { text-align:left }
 .restart-heading { position:sticky; top:0; z-index:1; background:var(--panel); padding:5px 46px 9px 0; border-bottom:1px solid var(--line); color:var(--muted); font-size:13px }
 .restart-jump { background:none; color:var(--ink); flex:1; min-width:0; padding:12px 0; min-height:53px; border:0; font-size:clamp(14px,1.2vw,18px) }
-.restart-jump:hover { background:#75dbcd0c; color:var(--aqua) }
+.restart-jump:hover { background:var(--reveal); color:var(--aqua) }
 .restart-jump:focus-visible { outline-offset:-2px }
 .restart-name { font-weight:550 }
 .restart-name::before { content:"›"; margin-right:8px; color:var(--aqua) }
