@@ -10,6 +10,12 @@ Caretaker Kit is an optional UE4SS host for The Last Caretaker. Each consumer sh
 - Write documentation, comments and source examples in English. Put translated UI text in the appropriate catalogs. Preserve translation keys, placeholders and stable consumer IDs.
 - Use `project.json` for release versions, reference game build and UE4SS revision. Keep embedded copies consistent and use capabilities for runtime decisions. GitHub Actions generates the release changelogs from commit messages. Keep documentation focused on how to use, test and maintain Kit. Put observations from a particular run in the CI output or the relevant issue.
 
+## Prepare each release on develop
+
+1. Fetch the latest remote branches. At the start of a release cycle, verify that `develop` contains the latest `main`. [CI and release](docs/maintainers/releases.md#keeping-develop-current) normally creates or updates `develop` automatically. If it is missing, create and publish it from `main`. If synchronization stopped, preserve pending work and resolve any conflicts in a PR targeting `develop`.
+2. Branch each change from the current `develop`. Open every feature, fix, SDK and documentation pull request against `develop` and merge it there after the checks pass.
+3. [Prepare release PR](docs/maintainers/releases.md#release-pull-request) opens or refreshes one pull request from `develop` into `main`. Reuse it and keep manual notes outside the generated preview. When the full release is ready for publication, validate the combined changes and use a merge commit to preserve individual Conventional Commits and SDK footers. A push to `main` triggers automated release processing.
+
 ## Validate and publish
 
 From a source checkout, run `python tools/build.py`, `python tools/build.py --player`, `python tools/build.py --sdk` and `python -m unittest discover -s tests -v`. Exercise affected example files, including standalone and hosted routes, and inspect the SDK ZIP. Report the tested versions when sharing an in-game result. Use Conventional Commits and preserve SDK migration footers when squashing. [Build instructions](docs/maintainers/README.md) · [Versioning and releases](docs/maintainers/releases.md)

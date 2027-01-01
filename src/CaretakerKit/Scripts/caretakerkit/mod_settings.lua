@@ -1,4 +1,5 @@
 local Locale = require("caretakerkit.locale")
+local Appearance = require("caretakerkit.appearance")
 local Settings = {}
 Settings.__index = Settings
 local Compatibility = require("caretakerkit.compatibility")
@@ -49,7 +50,7 @@ local function html()
         :gsub('<link rel="stylesheet" href="settings.css">', function()
             return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">'
                 .. '<style>' .. asset("mods.css") .. '\n' .. asset("game_input.css")
-                .. '\nbody { background:transparent } .desk { background:#061b22aa }'
+                .. '\nbody { background:transparent } .desk { background:var(--backdrop) }'
                 -- Default selects the game's software cursor. Other CEF shapes can also
                 -- show a Windows cursor, while "none" hides the game's cursor as well.
                 .. '\nhtml,html * { cursor:default !important }'
@@ -102,6 +103,18 @@ local function typedValue(field, value)
     return value
 end
 
+local function formatRanges(styles, key, property)
+    if styles and styles[key] then return ',"' .. property .. '":' .. str(styles[key]) end
+    return ""
+end
+
+local function actionStyles(styles, id)
+    if not styles or not id then return "" end
+    return formatRanges(styles, "a." .. id, "labelStyle")
+        .. formatRanges(styles, "h." .. id, "hintStyle")
+        .. formatRanges(styles, "c." .. id, "confirmStyle")
+end
+
 local function settingsModel(service, previewGroups)
     local groups, replaced = {}, {}
     if previewGroups then
@@ -126,6 +139,9 @@ local function settingsModel(service, previewGroups)
             for value in (field.stops or ""):gmatch("[^,]+") do stops[#stops+1] = json(tonumber(value)) end
             fields[#fields + 1] = table.concat({
                 '{"id":', str(group.fullId .. "/" .. field.id), ',"label":', str(field.label),
+                formatRanges(group.styles, "l." .. field.id, "labelStyle"),
+                formatRanges(group.styles, "h." .. field.id, "hintStyle"),
+                formatRanges(group.styles, "d." .. field.id, "helpStyle"),
                 ',"type":', str(field.type), ',"defaultValue":', json(typedValue(field, field.default)),
                 ',"value":', json(typedValue(field, field.value)), ',"unit":', str(field.unit), ',"hint":', str(field.hint),
                 ',"min":', json(tonumber(field.min)), ',"max":', json(tonumber(field.max)),
@@ -140,6 +156,7 @@ local function settingsModel(service, previewGroups)
         end
         rows[#rows + 1] = table.concat({
             '{"mod":', str(group.client.id), ',"modName":', str(group.client.name), ',"label":', str(group.label), ',"status":', str(group.status),
+            formatRanges(group.styles, "title", "labelStyle"),
             ',"id":', str(group.fullId), ',"modVersion":', str(group.client.modVersion),
             ',"canPause":', group.client.features["settings.2.pausePolling"] and "true" or "false",
             ',"scope":', str(group.scope), ',"persistence":', str(group.persistence),
@@ -198,6 +215,7 @@ local function model(menu, state, first)
             '{"id":', str(id), ',"mod":', str(action.client.id),
             ',"page":', str(action.page), ',"label":', str(action.label), ',"value":', str(action.value),
             ',"buttonLabel":', str(action.buttonLabel), ',"buttonHint":', str(action.buttonHint),
+            actionStyles(action.client.styles, action.id),
             ',"confirm":', str(action.confirm), ',"confirmText":', str(action.confirmText),
             ',"setting":', settingIndex(action) or "null",
             ',"replaced":', replaced[id] and "true" or "false",
@@ -218,6 +236,8 @@ local function model(menu, state, first)
     table.sort(visible)
     return '{"context":' .. str(state.name == "pause" and "game" or "title") .. ',"kitVersion":' .. str(menu.service.config.version)
         .. ',"kitLanguage":' .. str(Locale.preference) .. ',"gameLanguage":' .. str(Locale.gameLanguage)
+        .. ',"theme":' .. str(menu.service.theme or "classic")
+        .. ',"highlights":' .. tostring(menu.service.highlights ~= false)
         .. ',"visibility":{' .. table.concat(visible,",") .. '},"initialMod":' .. str(state.initialMod) .. ',"draft":' .. str(state.modsDraft)
         .. ',"showRestarts":' .. (state.showRestarts and "true" or "false")
         .. ',"opening":' .. str(menu.service.openingChord and menu.service:openingChord() or "F1")
@@ -245,6 +265,7 @@ function Settings.open(menu, state, canvas)
 end
 
 function Settings:destroy()
+    Hotkeys.cancel(self)
     if self.browser and self.browser:IsValid() then
         if not self.ready then pcall(function() self.browser:LoadURL("about:blank") end) end
         self.browser:RemoveFromParent()
@@ -269,7 +290,8 @@ function Settings:showNotice(menu, state, failed)
     fill(self.root, overlay, 1)
     local card = menu:_object(state, "Border")
     overlay:SetContent(card)
-    card:SetBrushColor({R=.035,G=.08,B=.095,A=1})
+    local colors = Appearance.get(menu.service.theme)
+    card:SetBrushColor(colors.slot and colors.face or {R=.035,G=.08,B=.095,A=1})
     card:SetPadding({Left=24,Right=24,Top=18,Bottom=18})
     local body = menu:_object(state, "VerticalBox")
     card:SetContent(body)
@@ -355,11 +377,21 @@ function Settings:reply(seq, ok, message)
 end
 
 function Settings:sendHotkeys(service)
+    local scan = Hotkeys.active
+    if scan then
+        if self.hotkeyDone ~= scan.done or self.hotkeyTotal ~= scan.total then
+            self.browser:ExecuteJavascript("window.ckHotkeyProgress(" .. scan.done .. "," ..
+                (scan.total or "null") .. ")")
+            self.hotkeyDone, self.hotkeyTotal = scan.done, scan.total
+        end
+        return
+    end
     local snapshot=Hotkeys.snapshot
-    if self.hotkeySnapshot == snapshot and self.hotkeyRunning == Hotkeys.running
+    if self.hotkeyDone == nil and self.hotkeySnapshot == snapshot and self.hotkeyStatus == Hotkeys.status
             and self.hotkeyRevision == service.modelRevision then return end
+    self.hotkeyDone, self.hotkeyTotal = nil, nil
     self.hotkeyRevision = service.modelRevision
-    self.hotkeySnapshot,self.hotkeyRunning=snapshot,Hotkeys.running
+    self.hotkeySnapshot, self.hotkeyStatus = snapshot, Hotkeys.status
     local visible, groups, warnings = {}, {}, {}
     for _,group in ipairs(snapshot and snapshot.mods or {}) do
         local rows = {}
@@ -392,9 +424,10 @@ function Settings:sendHotkeys(service)
         groups[#groups+1] = "["..str(group.name)..",["..table.concat(rows,",").."]]"
     end
     for _,warning in ipairs(snapshot and snapshot.warnings or {}) do warnings[#warnings+1]=str(warning) end
+    local status = Hotkeys.status and "," .. str(Hotkeys.status) or ""
     self.browser:ExecuteJavascript("window.ckExternalHotkeys(["..table.concat(groups,",").."],["..
-        table.concat(warnings,",").."],"..tostring(Hotkeys.running==true)..","..count..","..
-        tostring(self.nativeHotkeys ~= nil)..")")
+        table.concat(warnings,",").."],false,"..count..","..
+        tostring(self.nativeHotkeys ~= nil)..status..")")
 end
 
 local errors = {
@@ -537,13 +570,18 @@ end
 function Settings:command(menu, state, seq, name, id, value)
     local service = menu.service
     if name == "hotkeys" then
-        self.wantsHotkeys=true
-        self.hotkeyRunning=nil
-        self.nativeHotkeys = KeyInput.profileBindings(state.pc)
-        self.openHotkeyWindows = HotkeyContext.openWindows()
-        Hotkeys.request(ui:match("^(.*)/[^/]+$"),id=="refresh")
-        self:sendHotkeys(service)
-        self:complete(menu,state,seq,true,"")
+        self.wantsHotkeys = id ~= "leave"
+        if id == "cancel" or id == "leave" then
+            Hotkeys.cancel(self)
+        else
+            self.hotkeyRevision = nil
+            self.hotkeyDone, self.hotkeyTotal = nil, nil
+            self.nativeHotkeys = KeyInput.profileBindings(state.pc)
+            self.openHotkeyWindows = HotkeyContext.openWindows()
+            Hotkeys.request(ui:match("^(.*)/[^/]+$"), id == "refresh", self)
+        end
+        if self.wantsHotkeys then self:sendHotkeys(service) end
+        self:reply(seq, true, "")
     elseif name == "close" then
         menu:_close(state, true)
     elseif name == "refreshSettings" or name == "pauseSettings" then
@@ -568,6 +606,7 @@ function Settings:command(menu, state, seq, name, id, value)
                     local text = service.wire.label(actions["a." .. action])
                     if text then
                         labels[#labels+1] = str(modId .. "/" .. action) .. ':{"label":' .. str(text)
+                            .. actionStyles(actions.styles, action)
                             .. ',"buttonLabel":' .. str(actions["b." .. action])
                             .. ',"buttonHint":' .. str(actions["h." .. action])
                             .. ',"confirmText":' .. str(actions["c." .. action]) .. '}'
@@ -581,6 +620,12 @@ function Settings:command(menu, state, seq, name, id, value)
         end
         local ok, reason = service:previewLanguage(modId,groupId,fieldId,version,language,done)
         if not ok then done(reason) end
+    elseif name == "theme" then
+        local saved = service:setTheme(value)
+        self:reply(seq, saved, saved and "" or errorMessage("settings_write_failed"))
+    elseif name == "highlights" then
+        local saved = (value == "0" or value == "1") and service:setTheme(service.theme, value == "1")
+        self:reply(seq, saved, saved and "" or errorMessage("settings_write_failed"))
     elseif name == "kitLanguage" then
         local code, draft = value:match("^([%w-]+);(.*)$")
         if not Locale.supports(code) or not service.config.saveLanguage or not service.config.saveLanguage({language=code}) then

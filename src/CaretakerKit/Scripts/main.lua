@@ -2,6 +2,7 @@ local Client = require("caretakerkit.CaretakerKitClient")
 local Locale = require("caretakerkit.locale")
 local Service = require("caretakerkit.service")
 local Menu = require("caretakerkit.menu")
+local Hotkeys = require("caretakerkit.external_hotkeys")
 local Wheel = require("caretakerkit.wheel")
 local HostShortcuts = require("caretakerkit.host_shortcuts")
 local Store = require("caretakerkit.binding_store")
@@ -44,6 +45,7 @@ local function userSetting(name, codec)
 end
 local loadVisibility, saveVisibility = userSetting("visibility")
 local loadLanguage, saveLanguage = userSetting("language")
+local loadTheme, saveTheme = userSetting("theme")
 local loadModList, saveModList = userSetting("modlist", Store.modListCodec(Client._wire))
 Locale.preference = loadLanguage().language or "auto"
 Locale.refresh(Client._menuEntry)
@@ -51,6 +53,7 @@ local saves = Save.new(Client._wire, NativeSave.new(), log)
 local service = Service.new(Client._wire, { version = HOST_VERSION, recommendedClient = manifest.recommendedClient,
     sdkUrl = manifest.sdkUrl,
     loadVisibility = loadVisibility, saveVisibility = saveVisibility, saveLanguage = saveLanguage,
+    loadTheme = loadTheme, saveTheme = saveTheme,
     loadModList = loadModList, saveModList = saveModList,
     protocols = "1", features = Client._wire.features, log = log, saves = saves,
     loadBindings = loadBindings, saveBindings = saveBindings, wheelLayout = WheelLayout.new(loadWheel, saveWheel) })
@@ -116,6 +119,7 @@ end
 if type(RegisterLoadMapPreHook) == "function" and type(RegisterLoadMapPostHook) == "function" then
     RegisterLoadMapPreHook(function()
         service.loading = true
+        Hotkeys.cancel()
         service:cancel()
         saves:travel()
         wheel:reset()
@@ -144,6 +148,7 @@ end)
 
 ModRef.OnUnload = function()
     active = false
+    Hotkeys.cancel()
     if type(UnregisterHook) == "function" then
         for _, hook in ipairs(saveHooks) do pcall(UnregisterHook, table.unpack(hook)) end
     end

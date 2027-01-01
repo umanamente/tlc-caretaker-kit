@@ -9,6 +9,10 @@ Caretaker Kit 1.7.0 targets The Last Caretaker, Steam Update 8 (build `27464364`
 
 Kit follows the game's language. Choose **Caretaker Kit → Interface language** to override the game for Kit menus and messages. **Use game language** follows all 14 game cultures and falls back to English when the language is unavailable. Each mod supplies its own action names and setting labels.
 
+Choose **Caretaker Kit → Interface theme** to try Classic (default), Midnight, Deep Ocean, Industrial or High Contrast. The change is immediate and saved separately from your pending mod edits. The quick-action editor and in-game wheel follow the same theme. Player and mod colors on individual slots are preserved. If Kit cannot save your choice, it restores the previous theme.
+
+**Text highlights** is on by default. The sample below the theme picker shows how a key, a keyword and a warning look. Turn it off to read plain text in mod settings, tooltips and confirmation dialogs. The choice is saved with your theme. Only mods that mark words for emphasis use this feature.
+
 ## Mod Settings
 
 Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. Select a mod in the list to see its settings, actions and shortcuts.
@@ -118,13 +122,15 @@ Choose **Copy for author** and paste the report into a message. If the game brow
 
 ## Other mods’ hotkeys
 
+The first visit to this tab starts the scan. The progress bar shows when Kit is finding files, then displays the number checked, the total and the percentage. Choose **Cancel scan**, switch tabs or close Mod Settings to stop. The last completed list stays available during a refresh and after cancellation. If you cancel the first scan, choose **Refresh** or reopen the tab to start again.
+
 Open **Caretaker Kit → Other mods’ hotkeys** for a read-only list of shortcuts found in enabled Lua mods. Expand an entry to see the source file and line. For example, a direct `RegisterKeyBind(Key.F9, ...)` appears as F9. A computed key means the script chooses the key at runtime. For OrganizedCaretaker, the list also includes explicit shortcuts from its Config.ini. Choose **Refresh** after changing a mod or its configuration. A source entry can be conditional on a game or menu state.
 
 The ⚒ icon marks this tab as a diagnostic tool. It is available with Debug on or off. Amber keys and the count indicate likely conflicts between actions that can receive the same shortcut. Each combination counts once. For example, two global F9 menu shortcuts warn on both rows. Escape to close a mod window, Enter to submit, and left click inside a window stay in the list. Choose **Show all matches** to see expected overlaps and possible matches with an explanation. Two raw Escape handlers may both fire if their windows are open. Open the tab or choose **Refresh** to check the current window state for supported mods. A mod with an unrecognized handler has an unknown context. Modified shortcuts are checked separately, and game action names and keys come from the player's current control profile.
 
 ## Local settings
 
-Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
+Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, theme.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
 
 ## Update and uninstall
 

@@ -80,6 +80,12 @@ Then follow these rules in your code:
 
 ## Upgrade an embedded SDK
 
+To add [text highlights](api/ui-richText.md), update the embedded client before calling `mod.ui.richText`. Pass existing labels unchanged until you opt in. When shipping a shared source file with older SDKs, guard the new call and supply a plain fallback.
+
+```lua
+local title = mod.ui.richText and mod.ui.richText("[accent]BOOST[/accent] mode") or "BOOST mode"
+```
+
 1. Replace the whole private client file with the new one. If the mod ships the INI helper, update it from the same SDK.
 2. Keep the MIT license and keep all mod, group, field and action IDs.
 3. Compare your private file with the hash in the SDK manifest.

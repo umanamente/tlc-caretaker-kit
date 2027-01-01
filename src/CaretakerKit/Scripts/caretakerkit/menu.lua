@@ -1,4 +1,5 @@
 local Locale = require("caretakerkit.locale")
+local Appearance = require("caretakerkit.appearance")
 local Menu = {}
 local Keys = require("caretakerkit.shortcut_keys")
 Menu.__index = Menu
@@ -83,22 +84,28 @@ function Menu:_button(state, list, title, callback)
 end
 
 local GEAR_SPEED = 180 -- Degrees per second.
-local settingsFace = { R = .028, G = .054, B = .064, A = 1 }
-local settingsText = { R = .93, G = .95, B = .91, A = 1 }
-local settingsAccent = { R = 1, G = .70, B = .31, A = 1 }
 
 local function settingsLabel()
     return Locale.text("Mod Settings")
+end
+
+local function tintEntry(state, colors)
+    local style = state.entry.Button.WidgetStyle
+    -- Edit the native style in place; SetStyle exceeds UE4SS's reflected argument buffer.
+    rounded(style.Normal, colors.face, 6, colors.edge, 1.5)
+    rounded(style.Hovered, colors.hover, 6, colors.accent, 2)
+    rounded(style.Pressed, colors.pressed or colors.face, 6, colors.accent, 2)
+    for _, part in ipairs(state.gearParts) do
+        if valid(part.widget) then rounded(part.widget.Background, colors[part.role], part.radius) end
+    end
+    state.entryPalette = colors
 end
 
 function Menu:_styleSettingsEntry(state)
     local entry = state.entry
     local button, label = entry.Button, entry.ButtonText
     local style = button.WidgetStyle
-    -- Edit the native style in place; SetStyle exceeds UE4SS's reflected argument buffer.
-    rounded(style.Normal, settingsFace, 6, { R = .28, G = .42, B = .44, A = 1 }, 1.5)
-    rounded(style.Hovered, { R = .075, G = .14, B = .15, A = 1 }, 6, settingsAccent, 2)
-    rounded(style.Pressed, { R = .043, G = .084, B = .094, A = 1 }, 6, settingsAccent, 2)
+    local colors = Appearance.get(self.service.theme)
     style.NormalPadding, style.PressedPadding = padding(0, 0), padding(0, 0)
     button:SetBackgroundColor({ R = 1, G = 1, B = 1, A = 1 })
 
@@ -107,9 +114,10 @@ function Menu:_styleSettingsEntry(state)
     local gear = self:_object(state, "CanvasPanel")
     gear:SetVisibility(3) -- HitTestInvisible
     local centre = { X = .5, Y = .5 }
-    local function gearPart(width, height, radius, color, angle)
+    state.gearParts = {}
+    local function gearPart(width, height, radius, role, angle)
         local part = self:_object(state, "Border")
-        rounded(part.Background, color, radius)
+        state.gearParts[#state.gearParts+1] = {widget=part, role=role, radius=radius}
         local slot = gear:AddChildToCanvas(part)
         slot:SetAnchors({ Minimum = centre, Maximum = centre })
         slot:SetAlignment(centre)
@@ -117,9 +125,10 @@ function Menu:_styleSettingsEntry(state)
         slot:SetSize({ X = width, Y = height })
         if angle then part:SetRenderTransformAngle(angle) end
     end
-    for angle = 0, 135, 45 do gearPart(30, 6, 1.5, settingsAccent, angle) end
-    gearPart(22, 22, 11, settingsAccent)
-    gearPart(9, 9, 4.5, settingsFace)
+    for angle = 0, 135, 45 do gearPart(30, 6, 1.5, "accent", angle) end
+    gearPart(22, 22, 11, "accent")
+    gearPart(9, 9, 4.5, "face")
+    tintEntry(state, colors)
     local icon = self:_object(state, "SizeBox")
     icon:SetWidthOverride(32)
     icon:SetHeightOverride(32)
@@ -134,7 +143,7 @@ function Menu:_styleSettingsEntry(state)
     local font = label.Font
     font.Size = 18
     label:SetFont(font)
-    label:SetColorAndOpacity(slateColor(settingsText))
+    label:SetColorAndOpacity(slateColor(colors.ink))
     label:SetAutoWrapText(false)
     local labelSlot = append(row, label)
     labelSlot:SetPadding({ Left = 12, Right = 0, Top = 0, Bottom = 0 })
@@ -192,10 +201,7 @@ function Menu:_restartButton(state, caption)
     local owner = { tree = state.entryHost and state.entryHost.WidgetTree or state.tree }
     local button, label = entry.Button, entry.ButtonText
     local style = button.WidgetStyle
-    local face = { R=.031, G=.033, B=.023, A=1 }
-    rounded(style.Normal, face, 5, {R=.37,G=.24,B=.09,A=1}, 1)
-    rounded(style.Hovered, {R=.085,G=.068,B=.037,A=1}, 5, settingsAccent, 1.5)
-    rounded(style.Pressed, face, 5, settingsAccent, 2)
+    local strokes = {}
     style.NormalPadding, style.PressedPadding = padding(0,0), padding(0,0)
     button:SetBackgroundColor({R=1,G=1,B=1,A=1})
     local row = self:_object(owner, "HorizontalBox")
@@ -212,7 +218,7 @@ function Menu:_restartButton(state, caption)
     end
     local function stroke(parent, x, y, width, height, angle)
         local part = self:_object(owner, "Border")
-        rounded(part.Background, settingsAccent, 1)
+        strokes[#strokes+1] = part
         local centre = {X=.5,Y=.5}
         local slot = parent:AddChildToCanvas(part)
         slot:SetAnchors({Minimum=centre,Maximum=centre})
@@ -232,7 +238,6 @@ function Menu:_restartButton(state, caption)
     local font = label.Font
     font.Size = 12
     label:SetFont(font)
-    label:SetColorAndOpacity(slateColor(settingsAccent))
     label:SetAutoWrapText(true)
     label:SetJustification(1)
     local body = append(row, label)
@@ -240,10 +245,8 @@ function Menu:_restartButton(state, caption)
     body:SetPadding(padding(4,0))
     body:SetVerticalAlignment(2)
     local badge = self:_object(owner, "Border")
-    rounded(badge.Background, settingsAccent, 4)
     local number = self:_object(owner, "TextBlock")
     number:SetFont(font)
-    number:SetColorAndOpacity(slateColor(face))
     badge:SetContent(number)
     number.Slot:SetPadding(padding(6,1))
     append(row,badge):SetVerticalAlignment(2)
@@ -260,14 +263,26 @@ function Menu:_restartButton(state, caption)
         Entry.attach(canvas, entry, -32, -95, 278, 42, {X=1,Y=1})
     end
     state.restartEntry, state.restartNumber = entry, number
+    state.tintRestart = function(colors)
+        local face = colors.slot and colors.face or {R=.031,G=.033,B=.023,A=1}
+        local current = button.WidgetStyle
+        rounded(current.Normal, face, 5, colors.slot and colors.edge or {R=.37,G=.24,B=.09,A=1}, 1)
+        rounded(current.Hovered, colors.slot and colors.hover or {R=.085,G=.068,B=.037,A=1}, 5, colors.accent, 1.5)
+        rounded(current.Pressed, face, 5, colors.accent, 2)
+        for _, part in ipairs(strokes) do rounded(part.Background, colors.accent, 1) end
+        rounded(badge.Background, colors.accent, 4)
+        label:SetColorAndOpacity(slateColor(colors.accent))
+        number:SetColorAndOpacity(slateColor(face))
+    end
 end
 
 function Menu:_syncRestart(state)
     local count = self.service.restartCount or 0
-    if count == state.restartCount and state.restartLanguage == Locale.language then return end
+    if count == state.restartCount and state.restartLanguage == Locale.language and state.restartTheme == self.service.theme then return end
     if count > 0 then
         local caption = Locale.text("Game restart required")
         if not state.restartEntry then self:_restartButton(state, caption) end
+        state.tintRestart(Appearance.get(self.service.theme))
         state.restartEntry.Text = caption
         state.restartEntry.ButtonText:SetText(FText(caption))
         state.restartNumber:SetText(FText(tostring(count)))
@@ -276,7 +291,7 @@ function Menu:_syncRestart(state)
         if state.restartEntry.Button:HasUserFocus(state.pc) then state.entry.Button:SetUserFocus(state.pc) end
         state.restartEntry:SetVisibility(1) -- Collapsed
     end
-    state.restartCount, state.restartLanguage = count, Locale.language
+    state.restartCount, state.restartLanguage, state.restartTheme = count, Locale.language, self.service.theme
 end
 
 function Menu:_clear(list)
@@ -616,9 +631,12 @@ function Menu:pump()
                 end
             end
             local focused = state.entry.Button:HasUserFocus(state.pc)
-            if focused ~= state.settingsFocused then
+            local colors = Appearance.get(self.service.theme)
+            if focused ~= state.settingsFocused or state.entryPalette ~= colors then
+                if state.gearParts and state.entryPalette ~= colors then tintEntry(state, colors) end
+                state.entryPalette = colors
                 state.settingsFocused = focused
-                state.entry.ButtonText:SetColorAndOpacity(slateColor(focused and settingsAccent or settingsText))
+                state.entry.ButtonText:SetColorAndOpacity(slateColor(focused and colors.accent or colors.ink))
             end
         end
         if valid(state.panel) then

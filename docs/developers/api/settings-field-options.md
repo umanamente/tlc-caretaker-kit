@@ -15,6 +15,8 @@ Optional keys of one entry of `fields` in [`mod.settings.define`](settings-defin
 
 Labels, descriptions, units and choice labels accept plain strings or `L:key(...)` references. [Live labels](i18n-catalog.md)
 
+Wrap a group or field `label`, `shortDescription`, `hint` or `description` with [`mod.ui.richText`](ui-richText.md) to highlight individual words. Help still supports bold, code and list lines.
+
 The return-arrow icon shows the default on hover and reserves its space when the value is already at its default.
 
 ## Validation
