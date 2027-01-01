@@ -110,6 +110,29 @@ if not unrelated_toolkit then RegisterKeyBind(Key.Z, callback) end
             self.assertEqual(read()["OrganizedCaretaker"], ["F7"])
             self.lua.execute("assert(not loops[1] and not loops[2])")
 
+    def test_scan_yields_on_time_or_operation_limit(self):
+        self.lua.execute("""
+            local function checkTick(clock, expected)
+                os.clock = clock
+                scan.request("Mods", true)
+                local handle = scan.active.handle
+                local steps = 0
+                scan.active.worker = coroutine.create(function()
+                    for i = 1, 481 do
+                        steps = i
+                        coroutine.yield()
+                    end
+                end)
+                loops[handle]()
+                assert(scan.active and steps == expected)
+                scan.cancel()
+                assert(not loops[handle] and scan.status == "cancelled")
+            end
+            local times = {0, 0.029, 0.030}
+            checkTick(function() return table.remove(times, 1) end, 2)
+            checkTick(function() return 0 end, 480)
+        """)
+
     def test_file_slicing_cancellation_and_stale_callback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -128,7 +151,8 @@ if not unrelated_toolkit then RegisterKeyBind(Key.Z, callback) end
                     return {Game={Binaries={Win64={ue4ss={__absolute_path=root, Mods=mods}}}}}
                 end
                 local clock = 0
-                os.clock = function() clock=clock+.0006; return clock end
+                -- Simulate two expensive operations per tick to cancel mid-file.
+                os.clock = function() clock=clock+.018; return clock end
                 local owner = {}
                 local previous = {mods={}, warnings={}}
                 scan.snapshot = previous

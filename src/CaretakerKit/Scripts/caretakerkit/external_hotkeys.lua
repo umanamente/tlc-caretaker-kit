@@ -1,7 +1,7 @@
 local Source = require("caretakerkit.hotkey_source")
 local Scan = {}
-local TICK_BUDGET = 0.001 -- seconds
-local MAX_STEPS = 16
+local TICK_BUDGET = 0.030 -- seconds per game-thread callback, checked between operations
+local MAX_STEPS = 480
 
 -- Yield only from ordinary Lua. UE4SS directory access (including lazy fields)
 -- needs the registered callback state, so the timer runs those requests directly.
