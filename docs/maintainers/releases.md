@@ -30,6 +30,16 @@ After bootstrap, a successful push check on the default branch calculates releas
 
 To resume after tags have been pushed, select **resume** on the default branch and supply the existing host tag, for example `v1.0.0`. The workflow checks out that tag, verifies its packages against the recorded hashes, supplies missing assets and verifies existing downloads. A checksum mismatch stops publication. For an offline rehearsal of a host-only release, `package --sdk-archive <original-sdk.zip>` reads a local copy and performs the same origin and digest checks.
 
+## Release pull request
+
+**Prepare release PR** runs on pushes to `develop`. It opens one pull request into `main` when the branch has pending changes. Later pushes refresh the release versions, change summaries, included PRs and recorded game checks in that PR. A plain synchronization with no pending changes skips PR creation. The preview also lists documentation-only changes while no version bump is planned.
+
+Keep manual notes outside the `caretaker-kit:release-preview` comment markers. The job preserves a custom title and never approves or merges the PR. If the branches diverge, synchronize them to restore the version preview. After the workflow has reached the default branch, you can also select **Run workflow** on `develop` to refresh the preview.
+
+In **Settings → Actions → General**, enable **Allow GitHub Actions to create and approve pull requests**. Leave default permissions read-only. This job requests read access to contents and write access to pull requests. If GitHub asks for approval of the CI run on a bot-created PR, inspect the changes and select **Approve workflows to run**.
+
+Release CI checks the individual commits with `tools/release.py plan`. Other PRs still check the proposed squash message. When publishing, use **Create a merge commit** to retain the history. The push to `main` runs the release and synchronization jobs.
+
 ## Keeping develop current
 
 After a successful default branch check, **CI and release** records the final commit, including any version or changelog update made by the workflow. The synchronization jobs use that commit even if publishing the archives needs a retry. They run independently of the Nexus upload.

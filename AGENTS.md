@@ -14,7 +14,7 @@ Caretaker Kit is an optional UE4SS host for The Last Caretaker. Each consumer sh
 
 1. Fetch the latest remote branches. At the start of a release cycle, verify that `develop` contains the latest `main`. [CI and release](docs/maintainers/releases.md#keeping-develop-current) normally creates or updates `develop` automatically. If it is missing, create and publish it from `main`. If synchronization stopped, preserve pending work and resolve any conflicts in a PR targeting `develop`.
 2. Branch each change from the current `develop`. Open every feature, fix, SDK and documentation pull request against `develop` and merge it there after the checks pass.
-3. When the full release is ready, validate the combined changes on `develop`. Open a single release pull request from `develop` into `main` and merge it with a merge commit so all changes land together and the release workflow can read their individual Conventional Commits and SDK footers. A push to `main` triggers automated release processing.
+3. [Prepare release PR](docs/maintainers/releases.md#release-pull-request) opens or refreshes one pull request from `develop` into `main`. Reuse it and keep manual notes outside the generated preview. When the full release is ready for publication, validate the combined changes and use a merge commit to preserve individual Conventional Commits and SDK footers. A push to `main` triggers automated release processing.
 
 ## Validate and publish
 
