@@ -635,6 +635,51 @@ class PreferencesBrowserTest(unittest.TestCase):
         page.get_by_role("button", name="Half as often", exact=True).click()
         self.assertEqual(page.get_by_role("slider", name="Named").get_attribute("aria-valuetext"), "Half as often")
 
+    def test_highlights_follow_the_theme_and_reject_malformed_ranges(self):
+        page = self.open_page("en")
+        for file in ("mods.css","game_input.css","mod_list.css"):
+            page.add_style_tag(content=self.package["Mods/CaretakerKit/UI/"+file].decode())
+        tones = ["accent","key","info","success","warning","danger","muted","#000000"]
+        ranges = ",".join(f"{i*2}:1:{tone}" for i,tone in enumerate(tones))
+        field = dict(id="test/a/power",label="A K I S W D M C",labelStyle=ranges,
+                     type="boolean",defaultValue=False,value=False)
+        group = dict(id="test/a",mod="test",label="Power",status="ready",version="1.2.3",fields=[field])
+        model = dict(actions=[],preferences=[group],initialMod="test")
+        colors = set()
+        words = page.locator(".preference-row .word")
+        for theme in ("classic","midnight","ocean","industrial","contrast"):
+            page.evaluate("m=>ckModsUpdate(m)",dict(model,theme=theme))
+            self.assertEqual(words.all_text_contents(),list("AKISWDMC"))
+            samples = words.evaluate_all(r"""nodes => {
+                const light = color => color.match(/\d+/g).slice(0,3).map(Number).reduce((sum,v,i)=>{
+                    const c=v/255;
+                    return sum + [.2126,.7152,.0722][i] * (c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+                },0);
+                const panel = document.createElement("div");
+                panel.style.backgroundColor="var(--panel)";
+                document.body.append(panel);
+                const bg = getComputedStyle(panel).backgroundColor;
+                panel.remove();
+                return nodes.map(node=>{
+                    const style=getComputedStyle(node);
+                    const surface=node.tagName==="KBD" ? style.backgroundColor : bg;
+                    return [style.color,(light(style.color)+.05)/(light(surface)+.05),style.textDecorationLine];
+                });
+            }""")
+            colors.add(samples[0][0])
+            for tone, (_,ratio,line) in zip(tones,samples):
+                self.assertGreaterEqual(ratio,7 if theme=="contrast" else 4.5,(theme,tone))
+                if theme=="contrast" and tone!="key":
+                    self.assertIn("underline",line)
+        self.assertEqual(len(colors),5)
+        page.evaluate("m=>ckModsUpdate(m)",dict(model,highlights=False))
+        self.assertEqual(words.count(),0)
+        for invalid in ("99:2:key","0:1:key,0:1:info","0:1:#zzz","0:1:url(x)","0:1:noRole","0:1:key,"*250):
+            field["labelStyle"] = invalid
+            page.evaluate("m=>ckModsUpdate(m)",model)
+            self.assertEqual(words.count(),0)
+            self.assertEqual(page.locator(".preference-row .row-title").text_content(),field["label"])
+
     def test_rich_settings_and_action_words_use_code_points_and_safe_text_nodes(self):
         engine = Engine()
         host = engine.host(features="settings.1.define,settings.2.fields,actions.1.register,ui.1.richText,"
