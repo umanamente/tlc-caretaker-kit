@@ -35,6 +35,8 @@ The same label rules apply to `buttonHint`, a custom confirmation question and t
 
 Captions negotiate as `ui.1.buttonLabels` and hints as `ui.1.buttonHints`. Older SDKs ignore them and older hosts keep the previous value or **Open**. To check support after connecting, use `mod:supports("ui", 1, "buttonLabels")`.
 
+Use [`mod.ui.richText`](ui-richText.md) on the row `label`, `buttonHint` or `confirm` question. Button captions and live values stay plain. The menu prompt honors highlights and the native gameplay prompt shows the same words in plain text.
+
 ## Confirmation
 
 **Ship the updated client with your mod. Earlier SDKs ignore unknown options, including `confirm`.** Keep the same action ID for buttons, shortcuts and the wheel. Calling your own handler directly bypasses the SDK, so use [`mod.actions.invoke`](actions-invoke.md) for local requests.

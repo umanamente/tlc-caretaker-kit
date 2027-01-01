@@ -6,6 +6,7 @@
 -- Require that copy from main.lua and call client.connect with your mod ID and version.
 -- The returned handle registers actions, shortcuts, settings and menu entries.
 -- Actions support live buttonLabel, readButtonLabel(), buttonHint and confirm prompts.
+-- mod.ui.richText(stringOrLiveKey) opts into themed words in settings and action text.
 -- This module runs handlers in your mod's Lua state and exchanges descriptions with an installed Kit
 -- host. Local actions, default shortcuts and local settings also work in standalone mode.
 -- Without the host, connected clients share a collapsible install button and its local preference.
@@ -22,9 +23,10 @@ local PAUSE_SETTINGS = "settings.2.pausePolling"
 local SLIDER_INPUT = "settings.2.sliderInput"
 local BUTTON_LABELS = "ui.1.buttonLabels"
 local BUTTON_HINTS, CONFIRM = "ui.1.buttonHints", "ui.1.actionConfirmation"
+local RICH_TEXT = "ui.1.richText"
 local FEATURES = "actions.1.register,bindings.1.route,ui.1.registerPage,ui.1.providerValues,ui.1.rowImages,ui.1.modIcons,ui.1.modCategories,quickMenu.1.offer,quickMenu.1.appearance,settings.1.define,"
     .. ASYNC_SETTINGS .. "," .. SCOPED_SETTINGS .. "," .. FIELD_SETTINGS .. "," .. PAUSE_SETTINGS .. "," .. SLIDER_INPUT
-    .. "," .. BUTTON_LABELS .. "," .. BUTTON_HINTS .. "," .. CONFIRM
+    .. "," .. BUTTON_LABELS .. "," .. BUTTON_HINTS .. "," .. CONFIRM .. "," .. RICH_TEXT
 local CONTROLLER_KEYS = "bindings.1.controllerKeys"
 local MAX_RECORD = 32768
 local MAX_ACTIONS = 24
@@ -209,6 +211,57 @@ end
 
 local sharedRecord = recordCodec(MAX_RECORD, 128)
 local encode, decode = sharedRecord.encode, sharedRecord.decode
+
+-- Resolve to plain text everywhere, including on old hosts and native input surfaces.
+-- Offsets count Unicode code points. The browser reads ranges only when negotiated.
+local Rich = {}
+Rich.__index = Rich
+Rich.roles = {accent=true, key=true, info=true, success=true, warning=true, danger=true, muted=true}
+
+function Rich:resolve()
+    local source = self.source
+    if type(source) == "table" then source = source:resolve() end
+    if source == self.last then return self.plain end
+    self.last, self.plain, self.ranges = source, nil, nil
+    if type(source) ~= "string" or #source > 16384 or not utf8.len(source) then return end
+    local pieces, ranges, from, offset = {}, {}, 1, 0
+    for first, opening, word, closing, after in source:gmatch("()%[([^%[%]\r\n]+)%]([^%[%]\r\n]+)%[/([a-z]+)%]()") do
+        local role = opening == closing and Rich.roles[opening] and opening
+            or closing == "color" and color(opening:match("^color=(.*)$"))
+        if role then
+            local leading = source:sub(from, first-1)
+            pieces[#pieces+1] = leading
+            pieces[#pieces+1] = word
+            local length = utf8.len(word)
+            offset = offset + utf8.len(leading)
+            if #ranges < 64 then ranges[#ranges+1] = offset .. ":" .. length .. ":" .. role end
+            from, offset = after, offset + length
+        end
+    end
+    pieces[#pieces+1] = source:sub(from)
+    self.plain = table.concat(pieces)
+    if #ranges > 0 then self.ranges = table.concat(ranges, ",") end
+    return self.plain
+end
+
+-- Reuse the last resolution so a live translation provider is evaluated only once.
+function Rich.add(styles, key, ref)
+    if styles and getmetatable(ref) == Rich then styles[key] = ref.ranges end
+end
+
+function Rich.attach(packet, styles)
+    if not styles or not next(styles) then return end
+    packet.styles = encode(styles)
+    -- Reserve space for the owner and the preview stamp. Formatting is expendable.
+    local bytes = encode(packet)
+    if not bytes or #bytes > MAX_RECORD - 128 then packet.styles = nil end
+end
+
+function Rich.actions(styles, id, action)
+    Rich.add(styles, "a." .. id, action.title)
+    Rich.add(styles, "h." .. id, action.buttonHint)
+    Rich.add(styles, "c." .. id, action.confirm)
+end
 
 local Preferences = {}
 local MAX_PREFERENCE_GROUPS, MAX_PREFERENCE_FIELDS = 8, 24
@@ -1008,10 +1061,12 @@ end
 -- Build the host's settings description from a group,
 -- with ordered fields, current revision and available values.
 -- Without sliderInput, sliders that use stops or typed values are published as number inputs.
-function Preferences.packet(group, expanded, sliderInput, emit, compact)
+function Preferences.packet(group, expanded, sliderInput, emit, compact, styled)
     local packet = { label = label(group.title), status = group.status, revision = group.revision, gen = group.gen,
         async = group.async and "1" or nil, scope = group.scope, storage = group.storage, persistence = group.persistence,
         textRevision = tostring(group.textRevision or 0) }
+    local styles = styled and {}
+    Rich.add(styles, "title", group.title)
     for index, field in ipairs(group.fields) do
         local choices, inline = field.options or {}, {}
         local help = expanded and description(field.spec.description)
@@ -1048,7 +1103,11 @@ function Preferences.packet(group, expanded, sliderInput, emit, compact)
             restart = field.restart and "1" or nil, options = next(inline) and encode(inline) or nil })
         if not record then return end
         packet[tostring(index)] = record
+        Rich.add(styles, "l." .. field.id, field.spec.label)
+        Rich.add(styles, "h." .. field.id, field.spec.shortDescription or field.spec.hint)
+        if help then Rich.add(styles, "d." .. field.id, field.spec.description) end
     end
+    Rich.attach(packet, styles)
     return packet
 end
 
@@ -2422,6 +2481,8 @@ local function publish(state, target)
         target = target or "", modName = state.name }
     local requested = {}
     for key in pairs(state.requested) do requested[key] = true end
+    local styled = state.features[RICH_TEXT] == true
+    local styles = styled and {}
     local icon = state.icon
     if icon then
         requested["ui.1.modIcons"] = true
@@ -2460,6 +2521,7 @@ local function publish(state, target)
             canRoute = binding and 1, quick = action.quick and 1, value = action.value,
             confirm = action.confirm and 1 or nil,
             appearance = action.quickStyle and encode(action.quickStyle) })
+        Rich.actions(styles, id, action)
     end
     for id, page in pairs(state.pages) do
         requested["ui.1.registerPage"] = true
@@ -2482,14 +2544,14 @@ local function publish(state, target)
             if group.rich then requested[FIELD_SETTINGS] = true end
             if group.sliderOptions then requested[SLIDER_INPUT] = true end
             if group.published ~= group.revision or group.owner ~= state.owner or group.expanded ~= expanded
-                or group.sliderInput ~= sliderInput then
+                or group.sliderInput ~= sliderInput or group.styled ~= styled then
                 local key = preferenceKey(state, id)
                 local function emit(field, page, record)
                     record.owner = state.owner
                     return writePart(state, id, key .. "/" .. field .. "/" .. page, record)
                 end
                 local needsParts = expanded and (group.partsOwner ~= state.owner or group.partsText ~= group.textRevision)
-                local packet = Preferences.packet(group, expanded, sliderInput, needsParts and emit)
+                local packet = Preferences.packet(group, expanded, sliderInput, needsParts and emit, false, styled)
                 if not packet then return end
                 packet.owner = state.owner
                 if needsParts then group.partsOwner,group.partsText = state.owner,group.textRevision end
@@ -2501,7 +2563,7 @@ local function publish(state, target)
                     packet.owner = state.owner
                 end
                 if not write(key, packet) then return end
-                group.published, group.owner = group.revision, state.owner
+                group.published, group.owner, group.styled = group.revision, state.owner, styled
             end
             fields["s." .. id] = group.gen .. "/" .. group.revision
         end
@@ -2513,6 +2575,7 @@ local function publish(state, target)
         fields.requested = table.concat(keys, ",")
     end
     local fieldKey = "client/" .. state.id
+    Rich.attach(fields, styles)
     local published = write(fieldKey, fields)
     if not published and (requested[BUTTON_LABELS] or requested[BUTTON_HINTS] or requested[CONFIRM]) then
         -- Drop optional text under size pressure. The confirmation flag stays on the action.
@@ -2580,7 +2643,7 @@ local function handleReply(state, hello, reply)
         return
     end
     local first = state.session == nil
-    for _, feature in ipairs({ ASYNC_SETTINGS, FIELD_SETTINGS, SLIDER_INPUT }) do
+    for _, feature in ipairs({ ASYNC_SETTINGS, FIELD_SETTINGS, SLIDER_INPUT, RICH_TEXT }) do
         if state.features[feature] ~= features[feature] then state.revision = state.revision + 1; break end
     end
     state.session, state.features, state.status = hello.session, features, "connected"
@@ -2630,18 +2693,22 @@ local function previewLanguage(state, group, command)
     end
     loc.previewCode = loc:resolveCode(command.preview)
     local ok, published = pcall(function()
+        local styled = state.features[RICH_TEXT] == true
         for id, current in pairs(state.preferences) do
             local key = "preview/" .. state.id .. "/" .. id
             local packet = Preferences.packet(current, true, state.features[SLIDER_INPUT] == true, function(field, page, part)
                 return emit(id, key .. "/" .. field .. "/" .. page, part)
-            end)
+            end, false, styled)
             if not packet or not emit(id, key, packet) then return false end
         end
         local actions = {}
+        local styles = styled and {}
         for id, action in pairs(state.actions) do
             actions["a." .. id] = label(action.title) or action.label
             actionText(actions, id, action)
+            Rich.actions(styles, id, action)
         end
+        Rich.attach(actions, styles)
         return emit(loc.group, "preview-actions/" .. state.id, actions)
     end)
     loc.previewCode = nil
@@ -3044,6 +3111,18 @@ function Client.connect(options)
             if not handle then state.locale=nil; return nil,err end
         end
         return loc
+    end
+
+    -- Mark a label, short description, help text, button hint or confirmation.
+    -- Accept a string or L:key reference. See ui-richText.md for roles and limits.
+    function mod.ui.richText(value)
+        if not state.active then return nil, "disconnected" end
+        if type(value) ~= "string" and (type(value) ~= "table" or type(value.resolve) ~= "function") then
+            return nil, "invalid_rich_text"
+        end
+        if getmetatable(value) == Rich then return value end
+        state.requested[RICH_TEXT] = true
+        return setmetatable({source=value}, Rich)
     end
 
     -- Declare a group with mod.settings.define(id, spec).

@@ -12,6 +12,7 @@ Pass a namespace, integer major and feature separately, for example `mod:support
 | `ui.1.buttonLabels` | [Custom action button captions](actions-register.md#button-captions) in Mod Settings | Older hosts show the current value when supported or **Open**. Standalone invocation is unchanged. |
 | `ui.1.buttonHints` | Custom action explanations in Mod Settings | Older hosts keep their default hints. |
 | `ui.1.actionConfirmation` | [Confirmation](actions-register.md#confirmation) within Mod Settings and acknowledgement of gameplay prompts | The updated SDK enforces gameplay prompts locally. Older SDKs ignore `confirm`. |
+| `ui.1.richText` | [Themed text highlights](ui-richText.md) in Mod Settings | The updated SDK sends plain text to earlier hosts. |
 | `ui.1.rowImages` / `ui.1.modIcons` | Row illustrations / icons for the mod list | Older hosts can still show text and actions. |
 | `ui.1.modCategories` | Suggested categories in the mod list | Older hosts show a plain list. |
 | `quickMenu.1.offer` / `quickMenu.1.appearance` | Wheel or list inclusion / optional appearance and preferred direction | Local bindings are independent of quick-menu offers. |

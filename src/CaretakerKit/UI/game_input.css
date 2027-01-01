@@ -1,3 +1,12 @@
+.word { font-weight:650 }
+.word[data-tone="accent"] { color:var(--accent) }
+.word[data-tone="key"] { color:var(--key-text); max-width:100%; overflow-wrap:anywhere }
+.word[data-tone="success"] { color:var(--success) }
+.word[data-tone="info"] { color:var(--info) }
+.word[data-tone="warning"] { color:var(--warning) }
+.word[data-tone="danger"] { color:var(--danger) }
+.word[data-tone="muted"] { color:var(--muted); font-weight:inherit }
+:root[data-theme="contrast"] .word:not(kbd) { text-decoration:underline; text-underline-offset:.15em; font-weight:700 }
 .theme-picker { padding:14px 0; border-bottom:1px solid var(--line) }
 .theme-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr)); gap:7px; margin-top:10px }
 .theme-choice {

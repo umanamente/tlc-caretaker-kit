@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Отладка",
     ["Cheats"] = "Читы",
     ["Hidden settings"] = "Скрыто параметров",
+    ["Text highlights"] = "Цветной текст",
     ["Interface theme"] = "Тема интерфейса",
     ["Interface language"] = "Язык интерфейса",
     ["Use game language"] = "Как в игре",

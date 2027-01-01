@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Vianmääritys",
     ["Cheats"] = "Huijaukset",
     ["Hidden settings"] = "Piilotetut asetukset",
+    ["Text highlights"] = "Tekstin värikorostukset",
     ["Interface theme"] = "Käyttöliittymän teema",
     ["Interface language"] = "Käyttöliittymän kieli",
     ["Use game language"] = "Käytä pelin kieltä",

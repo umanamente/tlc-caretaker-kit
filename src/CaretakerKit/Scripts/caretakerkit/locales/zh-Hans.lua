@@ -313,6 +313,7 @@ return {
     ["Debug"] = "调试",
     ["Cheats"] = "作弊",
     ["Hidden settings"] = "已隐藏的设置",
+    ["Text highlights"] = "文字颜色高亮",
     ["Interface theme"] = "界面主题",
     ["Interface language"] = "界面语言",
     ["Use game language"] = "跟随游戏语言",

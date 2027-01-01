@@ -11,6 +11,8 @@ Kit follows the game's language. Choose **Caretaker Kit → Interface language**
 
 Choose **Caretaker Kit → Interface theme** to try Classic (default), Midnight, Deep Ocean, Industrial or High Contrast. The change is immediate and saved separately from your pending mod edits. The quick-action editor and in-game wheel follow the same theme. Player and mod colors on individual slots are preserved. If Kit cannot save your choice, it restores the previous theme.
 
+**Text highlights** is on by default. The sample below the theme picker shows how a key, a keyword and a warning look. Turn it off to read plain text in mod settings, tooltips and confirmation dialogs. The choice is saved with your theme. Only mods that mark words for emphasis use this feature.
+
 ## Mod Settings
 
 Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. Select a mod in the list to see its settings, actions and shortcuts.
