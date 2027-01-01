@@ -26,8 +26,8 @@ end
 local count = 0
 local again = text:key("logAgain")
 local report = assert(mod.actions.register("report", {
-    label = text:key("report"), buttonLabel = text:key("reportButton"), context = "any",
-    buttonHint = text:key("reportHint"),
+    label = mod.ui.richText(text:key("report")), buttonLabel = text:key("reportButton"), context = "any",
+    buttonHint = mod.ui.richText(text:key("reportHint")),
     readButtonLabel = function() if count > 0 then return again end end,
     run = function(event)
         count = count + 1
@@ -40,7 +40,7 @@ assert(mod.quickMenu.offer(report, { text = "LOG" }))
 -- A harmless way to test confirmation from the menu, a shortcut or the wheel.
 local reset = assert(mod.actions.register("resetCount", {
     label = text:key("counter"), buttonLabel = text:key("reset"), context = "any",
-    buttonHint = text:key("counterHint"), confirm = text:key("resetQuestion"),
+    buttonHint = text:key("counterHint"), confirm = mod.ui.richText(text:key("resetQuestion")),
     run = function() count = 0 end,
 }))
 assert(mod.bindings.register(reset, { default = "Ctrl+Shift+F9" }))

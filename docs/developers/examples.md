@@ -8,6 +8,12 @@ The developer ZIP contains three installable UE4SS mods under `Mods/`. Each incl
 | Demo Alpha | The `display` group uses the built-in local JSON store. The same mod publishes a catalog icon and a built-in category. [main.lua](../../demos/CaretakerKitDemoAlpha/Scripts/main.lua) | Press Ctrl+Shift+F6 for a numbered log entry. In Mod Settings, edit **Scale**, apply and restart. Reopen the field. |
 | Beacon Log | A complete mod reads and reacts to preferences, offers a shortcut and a wheel action, places itself in a nested category, and disconnects on unload. [Entry point](../../demos/BeaconLog/Scripts/main.lua) · [INI adapter and language catalogs](../../demos/BeaconLog/Scripts/beacon_log/settings.lua) | Press Ctrl+Shift+F10. Edit the range, apply and issue the report again. Switch the mod language to Russian, then back to English. The **Logs** category in the mod list follows it. |
 
+## Compare text highlights
+
+Open **Caretaker Kit → Interface theme**. Try Classic, Midnight, Deep Ocean, Industrial and High Contrast. The sample shows a key, an accent and a warning. Open **Beacon Log**, inspect **Show range** and focus its information button. The tooltip highlights **hidden** and **unchanged**. The report row highlights **beacon status** and **UE4SS**. Choose **Reset** to see **zero** emphasized in the question, then cancel.
+
+Preview Russian. The highlights move with the translated words. Turn off **Text highlights** in Caretaker Kit and return to Beacon Log. The text should read naturally without tags. The [SDK example](api/ui-richText.md) also shows how to mark a key such as **RMB**.
+
 ## Try a guarded action
 
 In Beacon Log, **Log** becomes **Log again** after the first report. Its hint explains where the report goes. Select **Reset** on the report counter row. Cancel once, then confirm. The caption returns to **Log** and earlier log entries stay in the file.

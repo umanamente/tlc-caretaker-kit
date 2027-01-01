@@ -65,6 +65,41 @@ class DeveloperExamplesTest(unittest.TestCase):
         snippet, = re.findall(r"```lua\n(.+?)\n```", quick_start, re.DOTALL)
         self.assertIn(snippet, sample)
 
+    def test_text_highlights_in_packaged_guide_and_bilingual_beacon(self):
+        guide = (self.root / "docs/developers/api/ui-richText.md").read_text(encoding="utf-8")
+        snippet, = re.findall(r"```lua\n(.+?)\n```",guide,re.DOTALL)
+        example = self.sandbox("BeaconLog")
+        example.execute("""
+            local sdk = require("beacon_log.vendor.CaretakerKitClient")
+            mod = assert(sdk.connect({modId="guide", modVersion="1.0.0"}))
+        """)
+        example.execute(snippet)
+        beacon = self.sandbox("BeaconLog")
+        beacon.execute('dofile(scripts .. "/main.lua")')
+        host = self.engine.host(features="actions.1.register,ui.1.registerPage,settings.1.define,settings.2.fields,"
+                                         "ui.1.richText,ui.1.buttonHints,ui.1.actionConfirmation")
+        self.engine.ticks()
+        host.execute("""
+            local tools = service.clients.guide.settings.tools
+            assert(tools.fields[1].label=="BOOST mode" and tools.styles["l.boost"]=="0:5:accent")
+            assert(tools.styles["h.boost"]=="5:3:key" and tools.styles["d.boost"]:find("warning"))
+            local client = service.clients["example.beacon-log"]
+            assert(client.actions.report.label=="Report beacon status" and client.styles["a.report"]=="7:13:accent")
+            assert(client.styles["c.resetCount"]:find("warning"))
+            assert(client.settings.display.styles["d.showRange"]:find("success"))
+            local group=client.settings.localization
+            assert(service:applySettings(client.id, group.id, client.owner, group.gen, group.revision,
+                {language="ru"}, function(status) receipt=status end))
+        """)
+        self.engine.ticks()
+        self.assertEqual(host.globals().receipt, "ok")
+        client = host.eval('service.clients["example.beacon-log"]')
+        self.assertEqual(client.actions.report.label,"Показать состояние маяка")
+        self.assertEqual(client.styles["a.report"],"9:15:accent")
+        self.assertEqual(client.actions.resetCount.confirmText,"Начать отсчёт с нуля?")
+        self.assertIn("сохранится",client.settings.display.fields[1].description)
+        self.assertIn("info",client.settings.display.styles["h.showRange"])
+
     def test_beacon_ini_host_edit_restart_and_unload(self):
         legacy = self.profile / "CaretakerKit-BeaconLog-example.ini"
         previous = (self.examples / "before.ini").read_bytes()
