@@ -42,14 +42,21 @@ jobs:
           activate-environment: true
           enable-cache: false
       - run: uv pip install -r requirements-dev.txt
-      - name: Check squash commit classification
+      - name: Check the release plan or squash commit classification
         if: github.event_name == 'pull_request'
         env:
+          RELEASE_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'develop' && github.base_ref == 'main' }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python tools/release.py check-pr "$BASE_SHA" "$HEAD_SHA"
+        run: |
+          if [[ "$RELEASE_PR" == "true" ]]; then
+            # The release keeps every commit and SDK footer in a merge commit.
+            python tools/release.py plan
+          else
+            python tools/release.py check-pr "$BASE_SHA" "$HEAD_SHA"
+          fi
       - name: Test and build the three package layouts
         run: |
           python -m unittest discover -s tests
