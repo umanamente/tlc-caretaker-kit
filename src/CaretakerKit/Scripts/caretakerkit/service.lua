@@ -29,8 +29,22 @@ local function finish(request, status)
     if request.done then pcall(request.done, status, request.seq) end
 end
 
+local Appearance = require("caretakerkit.appearance")
+
+function Service:setTheme(name)
+    if not Appearance.valid(name) or not self.config.saveTheme then return false end
+    local ok, saved = pcall(self.config.saveTheme, {theme=name})
+    if not ok or not saved then return false end
+    self.theme = name
+    self.modelRevision = self.modelRevision + 1
+    return true
+end
+
 function Service.new(wire, config)
+    local ok, saved = pcall(config.loadTheme or function() return {} end)
+    local theme = ok and type(saved) == "table" and saved.theme
     return setmetatable({ wire = wire, config = config, clients = {}, actions = {}, actionOrder = {},
+        theme = Appearance.valid(theme) and theme or "classic",
         wheelLayout = config.wheelLayout, overrides = {}, modelRevision = 0, nextCommand = 0,
         restartBaselines = {}, restartCount = 0 }, Service)
 end

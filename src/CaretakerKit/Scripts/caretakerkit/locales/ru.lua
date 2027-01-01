@@ -313,6 +313,7 @@ return {
     ["Debug"] = "Отладка",
     ["Cheats"] = "Читы",
     ["Hidden settings"] = "Скрыто параметров",
+    ["Interface theme"] = "Тема интерфейса",
     ["Interface language"] = "Язык интерфейса",
     ["Use game language"] = "Как в игре",
     ["Install CaretakerKit"] = "Установить CaretakerKit",

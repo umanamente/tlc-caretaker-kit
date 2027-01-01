@@ -45,6 +45,7 @@ local function userSetting(name, codec)
 end
 local loadVisibility, saveVisibility = userSetting("visibility")
 local loadLanguage, saveLanguage = userSetting("language")
+local loadTheme, saveTheme = userSetting("theme")
 local loadModList, saveModList = userSetting("modlist", Store.modListCodec(Client._wire))
 Locale.preference = loadLanguage().language or "auto"
 Locale.refresh(Client._menuEntry)
@@ -52,6 +53,7 @@ local saves = Save.new(Client._wire, NativeSave.new(), log)
 local service = Service.new(Client._wire, { version = HOST_VERSION, recommendedClient = manifest.recommendedClient,
     sdkUrl = manifest.sdkUrl,
     loadVisibility = loadVisibility, saveVisibility = saveVisibility, saveLanguage = saveLanguage,
+    loadTheme = loadTheme, saveTheme = saveTheme,
     loadModList = loadModList, saveModList = saveModList,
     protocols = "1", features = Client._wire.features, log = log, saves = saves,
     loadBindings = loadBindings, saveBindings = saveBindings, wheelLayout = WheelLayout.new(loadWheel, saveWheel) })

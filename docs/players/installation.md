@@ -9,6 +9,8 @@ Caretaker Kit 1.7.0 targets The Last Caretaker, Steam Update 8 (build `27464364`
 
 Kit follows the game's language. Choose **Caretaker Kit → Interface language** to override the game for Kit menus and messages. **Use game language** follows all 14 game cultures and falls back to English when the language is unavailable. Each mod supplies its own action names and setting labels.
 
+Choose **Caretaker Kit → Interface theme** to try Classic (default), Midnight, Deep Ocean, Industrial or High Contrast. The change is immediate and saved separately from your pending mod edits. The quick-action editor and in-game wheel follow the same theme. Player and mod colors on individual slots are preserved. If Kit cannot save your choice, it restores the previous theme.
+
 ## Mod Settings
 
 Open **Mod Settings** in the lower-right corner of the pause menu. The same button appears on the title screen when the native mod catalog is hidden. Select a mod in the list to see its settings, actions and shortcuts.
@@ -126,7 +128,7 @@ The ⚒ icon marks this tab as a diagnostic tool. It is available with Debug on 
 
 ## Local settings
 
-Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
+Open the Windows folder %LOCALAPPDATA%/CaretakerKit to back up your local settings. The mods folder contains one directory per mod, with one JSON per group. The host folder contains language.ck, theme.ck, visibility.ck and modlist.ck, which holds your mod list layout. Updated mods migrate their own legacy files when first used. Mods with an older embedded SDK may still keep files at the root of Local AppData. Shortcuts and wheel layouts stay with each Kit installation.
 
 ## Update and uninstall
 
